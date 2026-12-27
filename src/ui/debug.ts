@@ -46,6 +46,7 @@ export class DebugPanelController {
         <select id="dbg-sign">${signs.map((s) => `<option value="${s.id}">${s.name} · ${resolveSignTarget(s, this.game.catalog).label}</option>`).join('')}</select>
         <button class="btn mini" id="dbg-grant">获得</button>
         <button class="btn mini" id="dbg-reroll">刷新候选签</button>
+        <button class="btn mini" id="dbg-xp">+120 灵签经验</button>
       </div>
       <div class="debug-row">
         <span>刷怪</span>
@@ -74,6 +75,10 @@ export class DebugPanelController {
     });
     $('dbg-reroll').addEventListener('click', () => {
       this.game.debugRerollChoices();
+      this.host.refresh();
+    });
+    $('dbg-xp').addEventListener('click', () => {
+      this.game.debugAddSignXp(120);
       this.host.refresh();
     });
     $('dbg-spawn').addEventListener('click', () => {

@@ -117,6 +117,8 @@ export interface EnemyEntry {
   healInterval?: number;
   healRatio?: number;
   boss?: boolean;
+  /** 击杀发放的局内灵签经验（不随波次强度放大）。 */
+  signExp?: number;
   tags: string[];
 }
 
@@ -160,6 +162,7 @@ export interface ProgressionEntry {
   coreHp: number;
   startPoints: number;
   signCount: number;
+  /** 原作考据字段；v2.0 起弃用，刷新次数由 freeRerollsPerPick 控制。 */
   freeRerolls: number;
   luck: string;
 }
@@ -189,12 +192,28 @@ export interface EndlessConfig {
   notes: string;
 }
 
+export interface SignXpCurve {
+  /** 第 1 次经验选签阈值。 */
+  base: number;
+  /** 每次选签的线性增量。 */
+  linear: number;
+  /** 每次选签的二次项系数。 */
+  quadratic: number;
+}
+
 export interface ProgressionCatalog {
   meta: CatalogMeta;
   progression: ProgressionEntry[];
   expPerLevel: number;
   totalExp: number;
+  /** 第 1 次付费刷新单价。 */
   rerollCost: number;
+  /** 每次付费刷新的递增步长（第 n 次付费 = rerollStep * n，受 miao_8 折扣）。 */
+  rerollStep: number;
+  /** 每次打开选签弹窗赠送的免费刷新次数。 */
+  freeRerollsPerPick: number;
+  /** 局内灵签经验阈值曲线。 */
+  signXpCurve: SignXpCurve;
   challenges: ChallengeEntry[];
   shop: ShopEntry[];
   'endlessMode预留': EndlessConfig;

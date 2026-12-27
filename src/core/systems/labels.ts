@@ -34,19 +34,33 @@ export interface SignTargetInfo {
   kind: 'tower' | 'group' | 'reaction' | 'global' | 'economy' | 'core' | 'draw' | 'sign' | 'other';
 }
 
+/** 去掉「奇术机关·」「鬼术机关·」等前缀，返回用于 UI 展示的机关短名。 */
+export function towerDisplayName(id: string, catalog: Catalog): string {
+  const t = catalog.towers.towers.find((d) => d.id === id);
+  return t ? t.name.replace(/^(奇术|回收|鬼术|玄术)机关·|^(诡雷·)/, '') : id;
+}
+
+/**
+ * 面向玩家的灵签名称：`signs.json` 保留「（组N）」供核心 Modifier 解析，
+ * UI 展示时替换为对应机关名（如「灵签·攻速+20%（镜水自波）」），避免出现不明所以的组号。
+ */
+export function displaySignName(sign: SignEntry, catalog: Catalog): string {
+  const group = /（组(\d+)）/.exec(sign.name);
+  if (!group) return sign.name;
+  const towerId = catalog.signs.meta.groupTowers?.[group[1]] ?? 'water';
+  return sign.name.replace(group[0], `（${towerDisplayName(towerId, catalog)}）`);
+}
+
 /** 解析一枚灵妙签实际作用于哪些机关，供签卡与图鉴明确展示。 */
 export function resolveSignTarget(sign: SignEntry, catalog: Catalog): SignTargetInfo {
-  const towerName = (id: string) => {
-    const t = catalog.towers.towers.find((d) => d.id === id);
-    return t ? t.name.replace(/^(奇术|回收|鬼术|玄术)机关·|^(诡雷·)/, '') : id;
-  };
+  const towerName = (id: string) => towerDisplayName(id, catalog);
   const group = /（组(\d+)）/.exec(sign.name);
   const groupTowers = catalog.signs.meta.groupTowers ?? {};
   if (group) {
     const towerId = groupTowers[group[1]] ?? 'water';
     return {
-      label: `组${group[1]} → ${towerName(towerId)}`,
-      detail: `本组灵签仅强化「${towerName(towerId)}」`,
+      label: towerName(towerId),
+      detail: `仅强化「${towerName(towerId)}」`,
       towerIds: [towerId],
       kind: 'group',
     };

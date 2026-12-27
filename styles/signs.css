@@ -1,0 +1,155 @@
+/* ── R5 左侧灵签经验木牌竖条 ── */
+.sign-xp-bar {
+  position: absolute; left: 8px; top: 50%; transform: translateY(-50%); z-index: 7;
+  width: 54px; height: 268px; padding: 7px 5px;
+  display: flex; flex-direction: column; align-items: center; gap: 5px;
+  border: 3px solid var(--wood-deep); border-radius: 16px;
+  background: linear-gradient(180deg, rgba(255,250,240,.94), rgba(255,232,191,.94));
+  box-shadow: 0 4px 0 var(--wood-2), 0 8px 18px rgba(40,30,12,.25);
+  color: var(--wood-dark); cursor: pointer; font-family: inherit;
+}
+.sign-xp-bar:disabled { cursor: default; opacity: 1; }
+.sign-xp-bar.ready {
+  border-color: var(--orange-deep);
+  animation: signXpGlow 1.5s ease-in-out infinite;
+}
+@keyframes signXpGlow {
+  0%, 100% { box-shadow: 0 4px 0 var(--wood-2), 0 0 8px rgba(232,132,24,.45); }
+  50% { box-shadow: 0 4px 0 var(--wood-2), 0 0 22px rgba(255,190,60,.95); }
+}
+.xp-picks {
+  position: absolute; top: -9px; right: -9px; min-width: 22px; height: 22px; padding: 0 4px;
+  display: flex; align-items: center; justify-content: center;
+  border: 2px solid #fff; border-radius: 11px; background: var(--orange-deep);
+  color: #fff; font-size: 11px; font-weight: 900; box-shadow: 0 2px 5px rgba(40,30,12,.28);
+}
+.xp-emblem {
+  width: 30px; height: 30px; flex-shrink: 0; display: flex; align-items: center; justify-content: center;
+  border: 2px solid var(--wood-2); border-radius: 10px;
+  background: linear-gradient(180deg, #fffdf6, #ffdfa6);
+  color: var(--orange-deep); font-size: 17px; font-weight: 900;
+}
+.xp-track {
+  position: relative; flex: 1; width: 22px; overflow: hidden;
+  border: 2px solid var(--wood-2); border-radius: 11px; background: #e8d6b8;
+}
+.xp-fill {
+  position: absolute; left: 0; right: 0; bottom: 0; height: 0%;
+  background: linear-gradient(180deg, #aba59b, #827c72); transition: height .2s ease;
+}
+.sign-xp-bar.ready .xp-track { border-color: var(--orange-deep); }
+.sign-xp-bar.ready .xp-fill { background: linear-gradient(180deg, #ffd968, #f59a1d); }
+.xp-text { font-size: 9px; font-weight: 900; white-space: nowrap; }
+.xp-cta {
+  padding: 2px 4px; border-radius: 8px; background: #efe0c2;
+  font-size: 10px; font-weight: 900; white-space: nowrap;
+}
+.sign-xp-bar.ready .xp-cta { background: var(--orange-deep); color: #fff; }
+
+/* ── R6 灵签木牌卡片：白/蓝/橙品级配色 + 复用透明图标 ── */
+.sign-card {
+  --q-border: #d9c49a;
+  --q-bg: #fffaf0;
+  --q-band: #e9d8b5;
+  --q-band-fg: #6b5638;
+  --q-meta-fg: #6b5638;
+  --q-glow: none;
+  position: relative; color: var(--wood-dark);
+}
+.sign-card[data-quality="白"] {
+  --q-border: #d9c49a; --q-bg: #fffaf0; --q-band: #e9d8b5; --q-band-fg: #6b5638; --q-meta-fg: #6b5638;
+  --q-glow: none;
+}
+.sign-card[data-quality="蓝"] {
+  --q-border: #6fa4df; --q-bg: #f0f7ff; --q-band: #2f6fb3; --q-band-fg: #ffffff; --q-meta-fg: #2f6fb3;
+  --q-glow: inset 0 0 0 1px rgba(111,164,223,.55);
+}
+.sign-card[data-quality="橙"] {
+  --q-border: #e8a33d; --q-bg: #fff5df; --q-band: #b96a12; --q-band-fg: #ffffff; --q-meta-fg: #b96a12;
+  --q-glow: inset 0 0 0 1px #f7d488, 0 0 12px rgba(232,163,61,.32);
+}
+.sc-band {
+  position: absolute; top: -2px; left: 50%; transform: translateX(-50%);
+  padding: 2px 12px 3px; border-radius: 0 0 10px 10px;
+  background: var(--q-band); color: var(--q-band-fg);
+  font-size: 10px; font-weight: 900; letter-spacing: 1px; white-space: nowrap;
+}
+.sc-art {
+  position: relative; width: 100%; height: 136px; margin-bottom: 8px;
+  display: flex; align-items: center; justify-content: center;
+}
+.sign-emblem {
+  width: 108px; height: 108px; object-fit: contain;
+  filter: drop-shadow(0 3px 2px rgba(107,66,32,.24));
+}
+.sign-sub-badge {
+  position: absolute; right: calc(50% - 66px); bottom: 2px;
+  width: 40px; height: 40px; display: flex; align-items: center; justify-content: center;
+  border: 2px solid #fff2d2; border-radius: 50%;
+  background: radial-gradient(circle at 35% 30%, #d99e57, #b57231 82%);
+  box-shadow: inset 0 0 0 1px rgba(140,90,43,.45), 0 2px 0 var(--wood-2), 0 3px 7px rgba(74,49,25,.28);
+}
+/* 副图标以勇签 sign-miao（73×73 画布、图案占 89%）为基准；底托统一 40px / 34px / 22px */
+.sc-art { --sub-base: 26px; }
+.sc-art.compact { --sub-base: 24px; }
+.sign-sub-icon {
+  --sub-scale: 1;
+  width: calc(var(--sub-base) * var(--sub-scale));
+  height: calc(var(--sub-base) * var(--sub-scale));
+  object-fit: contain;
+  /* 多层深色投影勾勒浅色徽记轮廓，保留官方原色、不过曝洗白 */
+  filter:
+    drop-shadow(0 0 1px rgba(52,28,8,.95))
+    drop-shadow(0 1px 2px rgba(52,28,8,.75))
+    drop-shadow(0 2px 3px rgba(52,28,8,.5));
+}
+/* sign-yong / sign-gui 为 103×103 竖长面具（宽仅占 63%、实心像素约勇签 61%），等比补偿 1.25 倍对齐视觉大小 */
+.sign-sub-badge[data-sub-icon="yong"] .sign-sub-icon,
+.sign-sub-badge[data-sub-icon="gui"] .sign-sub-icon { --sub-scale: 1.25; }
+.sc-art.compact { width: 96px; height: 96px; flex-shrink: 0; margin-bottom: 0; }
+.sc-art.compact .sign-emblem { width: 76px; height: 76px; }
+.sc-art.compact .sign-sub-badge { right: -2px; bottom: -2px; width: 34px; height: 34px; }
+/* 诡签无额外标签，以红色标题提示负面属性 */
+.sign-card[data-type="gui"] .codex-head b,
+.sign-card[data-type="gui"] .c-name { color: #a93428; }
+
+.choice-card.sign-card {
+  padding: 15px 10px 10px; border: 3px solid var(--q-border); border-radius: 16px;
+  background: var(--q-bg); cursor: pointer;
+  box-shadow: 0 4px 0 var(--wood-2), var(--q-glow);
+  transition: transform .12s, box-shadow .12s, border-color .12s;
+}
+.sign-card[data-quality="白"].choice-card { border-width: 2px; }
+.choice-card.sign-card:hover {
+  border-color: var(--q-border); transform: translateY(-4px);
+  box-shadow: 0 8px 0 var(--wood-2), var(--q-glow);
+}
+.sign-card[data-quality="蓝"].choice-card:hover,
+.sign-card[data-quality="橙"].choice-card:hover {
+  box-shadow: 0 8px 0 var(--wood-2), 0 0 16px rgba(232,163,61,.55), var(--q-glow);
+}
+.codex-item.sign-card {
+  display: flex; gap: 11px; padding: 10px; align-items: flex-start;
+  border: 2px solid var(--q-border); border-left-width: 5px; border-radius: 14px;
+  background: var(--q-bg); box-shadow: var(--q-glow); font-size: 13px; line-height: 1.5;
+}
+.codex-body { flex: 1; min-width: 0; }
+.codex-head { display: flex; justify-content: space-between; gap: 6px; flex-wrap: wrap; }
+.codex-head b { font-size: 14px; color: var(--wood-dark); }
+.codex-meta { font-size: 11px; font-weight: 900; color: var(--q-meta-fg); }
+.codex-target { color: #3d7a26; font-size: 12px; margin: 3px 0; font-weight: 800; }
+.codex-effect { font-size: 12px; color: var(--text); }
+.picked-signs {
+  display: flex; flex-wrap: wrap; gap: 6px; padding: 8px;
+  background: #fff5df; border: 2px solid #f0d7ac; border-radius: 10px;
+}
+.picked-sign.sign-card {
+  display: inline-flex; align-items: center; gap: 6px; padding: 3px 8px 3px 3px;
+  border: 2px solid var(--q-border); border-radius: 12px; background: var(--q-bg);
+  box-shadow: var(--q-glow); font-size: 11px; font-weight: 800;
+}
+.picked-sign .sc-art.compact { width: 52px; height: 52px; --sub-base: 16px; }
+.picked-sign .sign-emblem { width: 44px; height: 44px; }
+.picked-sign .sign-sub-badge { width: 22px; height: 22px; right: -2px; bottom: -2px; }
+.picked-info { display: flex; flex-direction: column; line-height: 1.25; }
+.picked-quality { font-size: 9px; font-weight: 900; color: var(--q-meta-fg); }

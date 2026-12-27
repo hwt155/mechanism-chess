@@ -162,7 +162,7 @@ export class ModalController {
       });
     });
     $('modal-reroll').addEventListener('click', () => {
-      if (!this.game.rerollSigns()) this.host.toast('无法重抽');
+      if (!this.game.rerollSigns()) this.host.toast('奇术点不足，无法刷新');
       else this.openSignModal();
     });
     $('modal-skip').addEventListener('click', () => {

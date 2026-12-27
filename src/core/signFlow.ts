@@ -5,6 +5,7 @@ import type {
 } from './types';
 import { AUTO_START_DELAY } from './constants';
 import { SignSystem } from './systems/signs';
+import { displaySignName } from './systems/labels';
 
 /** 抽签阶段所需的最小对局状态契约；由 GameCore 实现。 */
 export interface SignFlowState {
@@ -18,6 +19,9 @@ export interface SignFlowState {
   signChoices: SignChoice[];
   freeRerolls: number;
   rerollCost: number;
+  paidRerollCount: number;
+  signPickSource: 'wave' | 'xp' | null;
+  signReturnPhase: 'prep' | 'battle';
   freeSignPending: number;
   rerollCount: number;
   disableNextRoundPoints: boolean;
@@ -25,9 +29,10 @@ export interface SignFlowState {
   compilerStats: AggregateStats;
   stats: GameStats;
   towers: RuntimeTower[];
-  prog: { freeRerolls: number; signCount: number };
+  prog: { signCount: number };
   rng: () => number;
   addSpent(cost: number): void;
+  claimXpSignPick(): boolean;
   removeTower(id: number): boolean;
   recompile(): void;
   refreshCoreHp(): void;
@@ -43,23 +48,42 @@ export class SignFlow {
   }
 
   /** 根据当前灵签加成与等级生成一批候选签，并进入 sign 阶段。 */
-  enter(): void {
+  enter(source: 'wave' | 'xp' = 'wave'): void {
     const c = this.ctx;
     const s = c.compilerStats.global;
-    c.freeRerolls = c.prog.freeRerolls + s.freeRerollsAdd;
-    c.rerollCost = Math.max(0, Math.round(c.catalog.progression.rerollCost * s.rerollCostMul));
+    c.signPickSource = source;
+    c.freeRerolls = c.catalog.progression.freeRerollsPerPick;
+    c.paidRerollCount = 0;
+    c.rerollCost = this.paidCost(1);
+    void s;
     c.signChoices = this.drawChoices();
     c.phase = 'sign';
     c.emit({ type: 'phase', text: 'sign' });
   }
 
-  /** 消耗一次免费重抽或奇术点刷新候选签。 */
+  /** 计算第 n 次付费刷新价格（miao_8 折扣后四舍五入）。 */
+  private paidCost(n: number): number {
+    const c = this.ctx;
+    return Math.max(0, Math.round(
+      c.catalog.progression.rerollStep * n * c.compilerStats.global.rerollCostMul,
+    ));
+  }
+
+  /** 每次弹窗 1 次免费刷新，之后按 25 / 50 / 75 奇术点递增刷新候选签。 */
   reroll(): boolean {
     const c = this.ctx;
     if (c.phase !== 'sign') return false;
-    if (c.freeRerolls > 0) c.freeRerolls--;
-    else if (c.points >= c.rerollCost) c.points -= c.rerollCost;
-    else return false;
+    if (c.freeRerolls > 0) {
+      c.freeRerolls--;
+    } else {
+      const nextPaid = c.paidRerollCount + 1;
+      const cost = this.paidCost(nextPaid);
+      if (c.points < cost) return false;
+      c.points -= cost;
+      c.addSpent(cost);
+      c.paidRerollCount = nextPaid;
+      c.rerollCost = this.paidCost(nextPaid + 1);
+    }
     c.rerollCount++;
     if (c.rerollCount % 3 === 0 && c.selectedSigns.some((s) => s.id === 'miao_13')) {
       c.freeSignPending++;
@@ -88,24 +112,38 @@ export class SignFlow {
       c.stats.guiPicked++;
       this.applyGuiAction(choice.gui);
     }
-    c.emit({ type: 'sign', text: choice.sign.name, value: cost });
+    c.emit({ type: 'sign', text: displaySignName(choice.sign, c.catalog), value: cost });
     c.recompile();
     c.refreshCoreHp();
-    c.phase = 'prep';
-    c.autoStartTimer = AUTO_START_DELAY;
-    c.emit({ type: 'phase', text: 'prep' });
+    this.finishPick();
     return true;
   }
 
-  /** 跳过选签并进入准备阶段，倒计时后自动开波。 */
+  /** 跳过选签；波次来源启动自动开波倒计时，经验来源恢复原阶段。 */
   skip(): boolean {
     const c = this.ctx;
     if (c.phase !== 'sign') return false;
     c.signChoices = [];
-    c.phase = 'prep';
-    c.autoStartTimer = AUTO_START_DELAY;
-    c.emit({ type: 'phase', text: 'prep' });
+    this.finishPick();
     return true;
+  }
+
+  /** 结束本次选签弹窗并按来源恢复战斗/准备阶段。 */
+  private finishPick(): void {
+    const c = this.ctx;
+    const source = c.signPickSource;
+    c.signPickSource = null;
+    c.freeRerolls = 0;
+    c.paidRerollCount = 0;
+    if (source === 'xp') {
+      c.phase = c.signReturnPhase;
+    } else {
+      c.phase = 'prep';
+      c.autoStartTimer = AUTO_START_DELAY;
+    }
+    c.emit({ type: 'phase', text: c.phase });
+    // 经验满时可能一次跨多个阈值或在波次选签期间累积，关闭当前弹窗后接续弹出
+    c.claimXpSignPick();
   }
 
   /** 执行诡签的额外代价或效果。 */

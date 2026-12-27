@@ -59,7 +59,7 @@ export function buildRuntimeEnemy(spawn: SpawnRequest, ctx: SpawnContext): Runti
   return {
     id: ctx.nextId(), defId: def.id, name: def.name, hp: maxHp, maxHp,
     speed: def.speed * mod.speedMul, radius: def.radius, shield, points: def.points,
-    boss: !!def.boss, pathIndex, segT: 0, progress: 0,
+    signExp: def.signExp ?? 10, boss: !!def.boss, pathIndex, segT: 0, progress: 0,
     x: c * cell + cell / 2, y: r * cell + cell / 2,
     auras: new Map(), frozenTimer: 0, bindTimer: 0, slowFactor: 1,
     physResistDown: 0, physResistTimer: 0, dotTimer: 0, dotInterval: 0.5,

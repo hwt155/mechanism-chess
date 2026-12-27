@@ -2,7 +2,11 @@
   "meta": {
     "name": "弈棋术成长、棋阵挑战、活动奖励与无限模式预留配置",
     "version": "1.0",
-    "source": "官方公告 116847 / 116852 + 米游社百科 + TapTap 攻略"
+    "source": "官方公告 116847 / 116852 + 米游社百科 + TapTap 攻略",
+    "notes": [
+      "progression[].freeRerolls 为原作考据字段；v2.0 起选签刷新改为每次弹窗 1 次免费、之后 25 奇术点递增，旧免费重抽不再参与逻辑。",
+      "signXpCurve 为局内灵签经验阈值曲线：threshold(n)=base+linear*(n-1)+quadratic*(n-1)^2，n 为本次对局已触发的经验选签次数。"
+    ]
   },
   "progression": [
     { "lv": 1, "coreHp": 20, "startPoints": 3500, "signCount": 3, "freeRerolls": 3, "luck": "气运平平" },
@@ -18,7 +22,10 @@
   ],
   "expPerLevel": 1000,
   "totalExp": 8000,
-  "rerollCost": 50,
+  "rerollCost": 25,
+  "rerollStep": 25,
+  "freeRerollsPerPick": 1,
+  "signXpCurve": { "base": 120, "linear": 60, "quadratic": 15 },
   "challenges": [
     { "id": "clear", "desc": "成功完成一局棋阵", "exp": 150 },
     { "id": "loss15", "desc": "成功完成且完整值损失≤15", "exp": 60 },

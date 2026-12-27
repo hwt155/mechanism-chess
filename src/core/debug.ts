@@ -24,6 +24,7 @@ export interface DebugHost {
   clearPendingSpawns(): void;
   enterSignPhase(): void;
   rerollSigns(): boolean;
+  addSignXp(amount: number): void;
   emit(e: GameEvent): void;
 }
 
@@ -75,6 +76,12 @@ export class DebugActions {
   rerollChoices(): void {
     if (this.host.phase === 'sign') this.host.rerollSigns();
     else this.host.enterSignPhase();
+  }
+
+  /** 调试发放局内灵签经验，用于验证左侧进度条与经验选签。 */
+  addSignXp(amount: number): void {
+    this.host.addSignXp(amount);
+    this.host.emit({ type: 'message', text: `调试：灵签经验 +${amount}` });
   }
 
   /** 按指定敌人原型刷怪。 */
