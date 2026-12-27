@@ -1,0 +1,92 @@
+/* 保卫萝卜交互风格：明亮草地 + 圆润木牌 + 粗描边 3D 按钮 + 大图标建造坞 */
+:root {
+  color-scheme: light;
+  --grass-1: #a7e06a;
+  --grass-2: #7ec84f;
+  --sky: #dff4ff;
+  --cream: #fffaf0;
+  --cream-2: #ffefd0;
+  --wood: #e5b26e;
+  --wood-2: #c78a48;
+  --wood-deep: #8c5a2b;
+  --wood-dark: #6b4220;
+  --ink: #4a3119;
+  --text: #5b3e23;
+  --muted: #9b7b57;
+  --orange: #ffb02e;
+  --orange-deep: #e88418;
+  --green: #79cc4b;
+  --green-deep: #4b9829;
+  --red: #ef6b62;
+  --red-deep: #c3453d;
+  --blue: #4db8f0;
+  --hydro: #3898ff;
+  --pyro: #e05a3a;
+  --cryo: #56b6d8;
+  --electro: #9a6fd8;
+  --anemo: #48ae8a;
+  --shadow: 0 4px 0 rgba(107, 66, 32, 0.35);
+  font-family: "YouYuan", "幼圆", "Microsoft YaHei", "PingFang SC", system-ui, sans-serif;
+}
+
+* { box-sizing: border-box; }
+/* 全站禁用文本选中与原生图片/画布拖动；仅表单控件允许选中文本，调试面板通过指针拖动 */
+*, *::before, *::after {
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-user-drag: none;
+  -webkit-touch-callout: none;
+}
+input, textarea, select, [contenteditable="true"] {
+  user-select: text;
+  -webkit-user-select: text;
+}
+img, canvas, svg { -webkit-user-drag: none; user-drag: none; }
+html, body {
+  margin: 0; height: 100%; color: var(--text); font-size: 13px;
+  background: var(--grass-1);
+  background-image:
+    radial-gradient(circle at 18% 22%, rgba(255,255,255,0.45) 0, transparent 26%),
+    radial-gradient(circle at 82% 76%, rgba(255,255,255,0.28) 0, transparent 30%),
+    repeating-linear-gradient(45deg, rgba(255,255,255,0.06) 0 18px, transparent 18px 36px);
+}
+#app { display: flex; flex-direction: column; height: 100%; }
+.hidden { display: none !important; }
+.muted { color: var(--muted); }
+
+/* ── 卡通 3D 按钮 ── */
+.btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+  padding: 7px 14px; border-radius: 14px; border: 3px solid var(--wood-deep);
+  background: linear-gradient(180deg, #fffdf6, #ffe9c2);
+  color: var(--wood-dark); cursor: pointer; font-size: 13px; font-weight: 700;
+  box-shadow: 0 4px 0 var(--wood-2); transition: transform .1s, box-shadow .1s, filter .12s;
+}
+.btn:hover:not(:disabled) { filter: brightness(1.05); }
+.btn:active:not(:disabled) { transform: translateY(3px); box-shadow: 0 1px 0 var(--wood-2); }
+.btn:disabled { opacity: 0.5; cursor: not-allowed; }
+button:focus-visible { outline: 3px solid var(--orange-deep); outline-offset: 2px; }
+button:focus:not(:focus-visible) { outline: none; }
+.btn.primary {
+  background: linear-gradient(180deg, #ffd25e, #f79a24);
+  border-color: #a45615; color: #fff; text-shadow: 0 1.5px 0 #b35912;
+  box-shadow: 0 4px 0 #b35912;
+}
+.btn.primary:active:not(:disabled) { box-shadow: 0 1px 0 #b35912; }
+.btn.danger {
+  background: linear-gradient(180deg, #ff9a90, #e85b52);
+  border-color: #a93a33; color: #fff; text-shadow: 0 1.5px 0 #a93a33;
+  box-shadow: 0 4px 0 #a93a33;
+}
+.btn.green {
+  background: linear-gradient(180deg, #a7e77a, #71c444);
+  border-color: #438a22; color: #fff; text-shadow: 0 1.5px 0 #438a22;
+  box-shadow: 0 4px 0 #438a22;
+}
+.btn.mini { padding: 3px 9px; font-size: 11px; border-radius: 10px; border-width: 2px; box-shadow: 0 2px 0 var(--wood-2); }
+.btn.lg { padding: 12px 28px; font-size: 17px; letter-spacing: 1px; border-radius: 18px; }
+.btn-ico { width: 18px; height: 18px; flex-shrink: 0; }
+select {
+  padding: 5px 9px; border-radius: 10px; background: var(--cream); color: var(--text);
+  border: 2px solid var(--wood-deep); font-size: 12px; font-family: inherit;
+}

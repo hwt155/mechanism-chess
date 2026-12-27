@@ -4,26 +4,93 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>机关棋谭·灵妙之局 | 玩法复刻</title>
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ccircle cx='32' cy='32' r='30' fill='%23ffb02e' stroke='%238c5a2b' stroke-width='4'/%3E%3Ccircle cx='32' cy='32' r='20' fill='%23fff6d8' stroke='%23b8773a' stroke-width='3'/%3E%3Ctext x='32' y='42' font-size='26' font-weight='bold' text-anchor='middle' fill='%238c5a2b'%3E%E6%A3%8B%3C/text%3E%3C/svg%3E" />
     <link rel="stylesheet" href="/styles/main.css" />
   </head>
   <body>
     <div id="app">
-      <header class="topbar">
-        <div class="brand">机关棋谭 · 灵妙之局 <span class="badge">M1 脚手架</span></div>
-        <div id="renderer-badge" class="badge muted">渲染后端：初始化中</div>
-      </header>
-      <main class="workspace">
-        <section class="board-panel">
-          <div id="canvas-host" class="canvas-host"></div>
-        </section>
-        <aside class="side-panel">
-          <h2>数据目录加载状态</h2>
-          <div id="catalog-status" class="status-list">加载中…</div>
-          <h2>性能埋点</h2>
-          <div id="perf-panel" class="perf-list">等待首帧…</div>
-          <p class="note">M1 目标：空棋盘渲染 + 全量目录数据校验通过。玩法逻辑将在 M2 起接入。</p>
-        </aside>
-      </main>
+      <!-- ① 主标题页 -->
+      <section id="title-screen" class="screen title-screen">
+        <div class="title-backdrop" style="background-image:url('/assets/official/01-banner.jpg')"></div>
+        <div class="title-vignette"></div>
+        <div class="title-content">
+          <div class="title-ornament"><span class="orn-dot"></span> 稻妻 · 棋戏 <span class="orn-dot"></span></div>
+          <h1 class="title-main">机关棋谭<span class="title-dot">·</span>灵妙之局</h1>
+          <p class="title-sub">布阵御敌 · 抽签构筑 · 弈棋成局</p>
+          <div class="title-actions">
+            <button id="btn-title-start" class="btn primary lg">
+              <svg class="btn-ico" viewBox="0 0 24 24" fill="currentColor"><path d="M7 4.5v15l12-7.5z"/></svg>开始游戏
+            </button>
+            <button id="btn-title-endless" class="btn lg">
+              <svg class="btn-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 2l4 4-4 4"/><path d="M3 11V9a4 4 0 0 1 4-4h14"/><path d="M7 22l-4-4 4-4"/><path d="M21 13v2a4 4 0 0 1-4 4H3"/></svg>无限模式
+            </button>
+            <button id="btn-title-codex" class="btn lg">
+              <svg class="btn-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v16H6.5A2.5 2.5 0 0 0 4 21z"/><path d="M4 18.5A2.5 2.5 0 0 1 6.5 16H20"/></svg>灵签图鉴
+            </button>
+          </div>
+          <div id="title-progress" class="title-progress"></div>
+        </div>
+        <button id="btn-title-debug" class="btn debug-corner" title="调试工具" aria-label="调试工具">
+          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06A1.65 1.65 0 0 0 15 19.4a1.65 1.65 0 0 0-1 1.51V21h-4v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.6 15a1.65 1.65 0 0 0-1.51-1H3v-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.6a1.65 1.65 0 0 0 1-1.51V3h4v.09A1.65 1.65 0 0 0 15 4.6a1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9v0a1.65 1.65 0 0 0 1.51 1H21v4h-.09A1.65 1.65 0 0 0 19.4 15z"/></svg>
+        </button>
+        <div class="title-footer">玩法复刻 · 素材取自米哈游官网玩法说明页，仅供本地学习与非商业用途</div>
+      </section>
+
+      <!-- ② 关卡选择页 -->
+      <section id="stage-screen" class="screen stage-screen hidden">
+        <header class="stage-header">
+          <div class="stage-brand">
+            <button id="btn-stage-back" class="btn">
+              <svg class="btn-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M15 5l-7 7 7 7"/></svg>返回
+            </button>
+            <h2>选择棋阵</h2>
+          </div>
+        </header>
+        <div id="stage-grid" class="stage-grid"></div>
+      </section>
+
+      <!-- ③ 全屏对局页：无下边栏，顶部金币/波次/等级居中，右上角暂停，点击安置点建造/铲除 -->
+      <div id="game-screen" class="game-screen hidden">
+        <div id="canvas-host" class="canvas-host">
+          <div id="tower-popover" class="popover hidden"></div>
+          <div id="countdown" class="wave-countdown hidden"></div>
+        </div>
+
+        <header class="game-topbar">
+          <div class="gt-left">
+            <span id="hud-stage" class="gt-stage">第1局 · 枕仙桥</span>
+            <span id="phase-badge" class="badge">准备阶段</span>
+          </div>
+          <div class="gt-stats">
+            <span class="stat-chip coin" title="奇术点"><svg class="chip-ico" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10" fill="#ffc93c" stroke="#a45e12" stroke-width="2"/><circle cx="12" cy="12" r="6.5" fill="none" stroke="#fff1b8" stroke-width="1.6"/><path d="M12 7v10M9.5 9.5h5M9.5 14.5h5" stroke="#a45e12" stroke-width="1.6" stroke-linecap="round"/></svg><b id="hud-points">--</b></span>
+            <span class="stat-chip wave" title="轮次"><svg class="chip-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M5 21V4M5 5h13l-2.5 4L18 13H5"/></svg><b id="hud-round">第 - 轮</b></span>
+            <span class="stat-chip compact" title="弈棋术等级"><span class="chip-symbol">棋</span><b id="hud-level">Lv.1</b></span>
+          </div>
+          <div class="gt-right">
+            <div id="skill-bar" class="gt-skills"></div>
+            <button id="btn-speed" class="speed-btn" title="倍速">1×</button>
+            <button id="btn-pause" class="round-btn" title="暂停 / 菜单" aria-label="暂停">
+              <svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor"><rect x="6" y="4" width="4" height="16" rx="1.5"/><rect x="14" y="4" width="4" height="16" rx="1.5"/></svg>
+            </button>
+          </div>
+        </header>
+
+        <!-- 保卫萝卜标志性右下角大号开始按钮 -->
+        <button id="btn-round" class="wave-start hidden">
+          <svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor"><path d="M7 4.5v15l12-7.5z"/></svg><span>开始本轮</span>
+        </button>
+      </div>
+
+      <div id="debug-panel" class="debug-panel hidden">
+        <div class="debug-head" id="debug-drag" data-draggable="true">
+          <span>调试工具 <span class="muted">（不写入存档）</span></span>
+          <button class="icon-close" id="btn-debug-close" aria-label="关闭调试面板" title="关闭">✕</button>
+        </div>
+        <div class="debug-body" id="debug-body"></div>
+      </div>
+
+      <div id="modal" class="modal hidden"></div>
+      <div id="toast" class="toast hidden"></div>
     </div>
     <script type="module" src="/src/main.ts"></script>
   </body>

@@ -1,0 +1,27 @@
+/** 官方透明精灵与按官方版式导出的 102 枚灵签卡面路径。 */
+const TOWER_ICON: Record<string, string> = {
+  water: '01', fire: '02', thunder: '03', wind: '04', ice: '05', bow: '06',
+  collect: '07', bind: '08', repel: '09', mine: '10', amplify: '11',
+};
+
+export const towerIcon = (id: string) => `/assets/official/sprites/tower-${TOWER_ICON[id] ?? '01'}.png`;
+export const signIcon = (type: string) => `/assets/official/sprites/sign-${type}.png`;
+export const signCard = (id: string) => `/assets/official/signs/${id}.png`;
+export const elementIcon = (id: string) => `/assets/official/sprites/element-${id}.png`;
+
+export const CLOSE_ICON = '<button class="modal-close" id="modal-close" aria-label="关闭" title="关闭">✕</button>';
+export const SHOW_HP_KEY = 'jgqt_show_hp_v1';
+export const SHOW_END_HP_KEY = 'jgqt_show_end_hp_v1';
+export const SPEEDS = [0.5, 1, 1.5, 2, 3];
+
+export const SKILLS = [
+  { id: 'hydro', name: '水', key: '1', color: '#3898ff' },
+  { id: 'pyro', name: '火', key: '2', color: '#e05a3a' },
+  { id: 'cryo', name: '冰', key: '3', color: '#56b6d8' },
+  { id: 'electro', name: '雷', key: '4', color: '#9a6fd8' },
+];
+
+export type ScreenKind = 'title' | 'stages' | 'game';
+export type ModalKind = 'none' | 'sign' | 'result' | 'codex' | 'pause' | 'pause-info' | 'settings';
+
+export const $ = (id: string) => document.getElementById(id)!;
