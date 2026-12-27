@@ -31,6 +31,7 @@ export class FixedStepLoop {
     this.dt = 1 / hz;
   }
 
+  /** 启动 requestAnimationFrame 主循环并重置帧率统计窗口。 */
   start(): void {
     if (this.stats.running) return;
     this.stats.running = true;
@@ -40,20 +41,34 @@ export class FixedStepLoop {
     this.rafId = requestAnimationFrame(this.tick);
   }
 
+  /** 停止主循环并取消下一帧调度。 */
   stop(): void {
     this.stats.running = false;
     cancelAnimationFrame(this.rafId);
   }
 
+  /** 暂停或恢复逻辑步进，切换时清空累积时间避免补步。 */
   setPaused(v: boolean): void {
     this.paused = v;
     this.accumulator = 0;
   }
 
+  /** 查询当前是否处于暂停状态。 */
+  isPaused(): boolean {
+    return this.paused;
+  }
+
+  /** 设置倍速（钳制在 0.25~4），仅改变每帧步数。 */
   setSpeed(v: number): void {
     this.speed = Math.max(0.25, Math.min(4, v));
   }
 
+  /** 获取当前倍速。 */
+  getSpeed(): number {
+    return this.speed;
+  }
+
+  /** 返回最近 500ms 的帧率与逻辑耗时埋点快照。 */
   getStats(): LoopStats {
     return { ...this.stats };
   }

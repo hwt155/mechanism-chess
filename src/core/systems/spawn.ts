@@ -1,0 +1,72 @@
+import type { Catalog } from '../../data/schema';
+import type { Registry } from '../registry';
+import type { AggregateStats, RuntimeEnemy } from '../types';
+
+export interface SpawnRequest {
+  enemyId: string;
+  pathIndex: number;
+  hpMul: number;
+  talents: string[];
+}
+
+export interface SpawnContext {
+  catalog: Catalog;
+  registry: Registry;
+  stats: AggregateStats;
+  paths: number[][][];
+  rng: () => number;
+  nextId: () => number;
+}
+
+/** 汇总敌人天赋修正（生命、移速、防御、护盾、回复与漏怪伤害）。 */
+function accumulateTalents(registry: Registry, talents: string[]) {
+  const mod = { hpMul: 1, speedMul: 1, defAdd: 0, coreDamageAdd: 0, shieldMul: 1, regenPerSec: 0 };
+  for (const id of talents) {
+    const t = registry.talentById.get(id);
+    if (!t) continue;
+    mod.hpMul *= t.mod.hpMul ?? 1;
+    mod.speedMul *= t.mod.speedMul ?? 1;
+    mod.defAdd += t.mod.defAdd ?? 0;
+    mod.coreDamageAdd += t.mod.coreDamageAdd ?? 0;
+    mod.shieldMul *= t.mod.shieldMul ?? 1;
+    mod.regenPerSec += t.mod.regenPerSec ?? 0;
+  }
+  return mod;
+}
+
+/**
+ * 根据刷怪请求、天赋与灵签全局修正构造运行时敌人。
+ * 返回 null 表示 enemyId 未在目录中注册。
+ */
+export function buildRuntimeEnemy(spawn: SpawnRequest, ctx: SpawnContext): RuntimeEnemy | null {
+  const def = ctx.registry.enemyById.get(spawn.enemyId);
+  if (!def) return null;
+  const stats = ctx.stats.global;
+  const hp = Math.round(def.hp * spawn.hpMul * stats.enemyHpMul);
+  const paths = ctx.paths;
+  const pathIndex = spawn.pathIndex % paths.length;
+  const [c, r] = paths[pathIndex][0];
+  const cell = ctx.catalog.maps.meta.grid!.cellPx;
+  const talents = [...spawn.talents];
+  const mod = accumulateTalents(ctx.registry, talents);
+  const maxHp = Math.round(hp * mod.hpMul);
+  const shieldEl = def.shield === 'random'
+    ? ['pyro', 'hydro', 'cryo', 'electro'][Math.floor(ctx.rng() * 4)]
+    : def.shield;
+  const shieldHp = shieldEl ? maxHp * 0.5 * mod.shieldMul : 0;
+  const shield = shieldEl ? { element: shieldEl, hp: shieldHp, maxHp: shieldHp } : null;
+
+  return {
+    id: ctx.nextId(), defId: def.id, name: def.name, hp: maxHp, maxHp,
+    speed: def.speed * mod.speedMul, radius: def.radius, shield, points: def.points,
+    boss: !!def.boss, pathIndex, segT: 0, progress: 0,
+    x: c * cell + cell / 2, y: r * cell + cell / 2,
+    auras: new Map(), frozenTimer: 0, bindTimer: 0, slowFactor: 1,
+    physResistDown: 0, physResistTimer: 0, dotTimer: 0, dotInterval: 0.5,
+    dotDps: 0, dotElement: '', healTimer: 0, healRatio: def.talent === 'healAura' ? (def.healRatio ?? 0.2) : 0,
+    regenPerSec: mod.regenPerSec, defAdd: mod.defAdd + stats.enemyDefAdd,
+    markTimer: 0, markBonus: 0, defDownTimer: 0, defDown: 0,
+    coreDamageAdd: mod.coreDamageAdd + stats.leakDamageAdd, shieldMul: mod.shieldMul,
+    talents, alive: true, reachedCore: false,
+  };
+}

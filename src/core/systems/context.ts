@@ -1,0 +1,46 @@
+import type { Catalog } from '../../data/schema';
+import type { Registry } from '../registry';
+import type {
+  AggregateStats, GameEvent, RuntimeEffect, RuntimeEnemy,
+  RuntimeProjectile, RuntimeTower,
+} from '../types';
+import type { CombatSystem } from './combat';
+import type { CombatContext } from './combat';
+import { resolveStagePaths } from './mapGeometry';
+
+/** 构造战斗上下文所需的最小对局状态；由 GameCore 实现。 */
+export interface CombatHost {
+  catalog: Catalog;
+  registry: Registry;
+  combat: CombatSystem;
+  compilerStats: AggregateStats;
+  stage: number;
+  endless: boolean;
+  enemies: RuntimeEnemy[];
+  towers: RuntimeTower[];
+  projectiles: RuntimeProjectile[];
+  effects: RuntimeEffect[];
+  emit(e: GameEvent): void;
+  onKill(e: RuntimeEnemy): void;
+  onLeak(e: RuntimeEnemy): void;
+  nextId(): number;
+}
+
+/** 组装当前帧战斗上下文，统一路径、回调与伤害入口。 */
+export function createCombatContext(host: CombatHost): CombatContext {
+  const ctx: CombatContext = {
+    enemies: host.enemies,
+    towers: host.towers,
+    projectiles: host.projectiles,
+    effects: host.effects,
+    stats: host.compilerStats,
+    paths: resolveStagePaths(host.registry, host.stage, host.endless),
+    cellPx: host.catalog.maps.meta.grid!.cellPx,
+    emit: host.emit.bind(host),
+    onKill: (e) => host.onKill(e),
+    onLeak: (e) => host.onLeak(e),
+    damage: (e, raw, element, allowReactionBonus) => host.combat.damage(e, raw, element, ctx, allowReactionBonus),
+    nextId: host.nextId,
+  };
+  return ctx;
+}

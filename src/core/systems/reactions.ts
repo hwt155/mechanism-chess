@@ -1,0 +1,71 @@
+import type { Catalog } from '../../data/schema';
+import type { AggregateStats, GameEvent, RuntimeEnemy } from '../types';
+
+export interface ReactionOutcome {
+  reactionId?: string;
+  name?: string;
+  multiplier: number;
+  bonusDamage: number;
+  event?: GameEvent;
+}
+
+/** 元素反应注册表解析器：新增反应只需改 reactions.json 与此处 handler 映射。 */
+export class ReactionSystem {
+  constructor(private readonly catalog: Catalog) {}
+
+  /** 解析附着元素与已有元素是否触发反应；未触发则写入新附着。 */
+  resolve(
+    enemy: RuntimeEnemy,
+    incoming: string,
+    stats: AggregateStats,
+    baseDamage: number,
+  ): ReactionOutcome {
+    const cfg = this.catalog.reactions;
+    if (incoming === 'none' || incoming === 'physical') {
+      return { multiplier: 1, bonusDamage: 0 };
+    }
+    const bonus = stats.reactions;
+    for (const r of cfg.reactions) {
+      if (!this.matches(r.pair, incoming, enemy.auras)) continue;
+      const other = r.pair.find((p) => p !== incoming && enemy.auras.has(p)) ?? incoming;
+      enemy.auras.delete(other);
+      const extra = bonus[r.id];
+      const mult = (r.multiplier ?? 1) + (extra?.multiplierAdd ?? 0);
+      const ratio = (r.ratio ?? 0) + (extra?.ratioAdd ?? 0);
+      const bonusDamage = baseDamage * (ratio + (extra?.bonusDamage ?? 0));
+
+      if (r.type === 'control') enemy.frozenTimer = Math.max(enemy.frozenTimer, r.duration ?? 2);
+      if (r.type === 'debuff' || r.id === 'superconduct') {
+        enemy.physResistDown = Math.max(enemy.physResistDown, (r.physResistDown ?? 0.4) + (extra?.ratioAdd ?? 0));
+        enemy.physResistTimer = Math.max(enemy.physResistTimer, r.duration ?? 12);
+      }
+      if (r.id === 'electroCharged') {
+        enemy.dotElement = 'electro';
+        enemy.dotDps = Math.max(enemy.dotDps, bonusDamage > 0 ? bonusDamage / (r.duration ?? 4) : baseDamage * 0.15);
+        enemy.dotInterval = r.tick ?? 0.5;
+        enemy.dotTimer = r.duration ?? 4;
+      }
+      return {
+        reactionId: r.id,
+        name: r.name,
+        multiplier: r.type === 'amplify' ? mult : 1,
+        bonusDamage: r.type === 'amplify' ? (extra?.bonusDamage ?? 0) * baseDamage : bonusDamage,
+        event: { type: 'reaction', text: r.name, x: enemy.x, y: enemy.y, element: incoming },
+      };
+    }
+
+    enemy.auras.set(incoming, cfg.auraDuration);
+    return { multiplier: 1, bonusDamage: 0 };
+  }
+
+  /** 判断反应元素对是否与当前附着匹配（支持同元素多别名）。 */
+  private matches(pair: string[], incoming: string, auras: Map<string, number>): boolean {
+    const first = pair[0].split('|');
+    const second = pair[1].split('|');
+    const incomingInFirst = first.includes(incoming);
+    const incomingInSecond = second.includes(incoming);
+    if (!incomingInFirst && !incomingInSecond) return false;
+    const otherList = incomingInFirst ? second : first;
+    return otherList.some((el) => auras.has(el));
+  }
+}

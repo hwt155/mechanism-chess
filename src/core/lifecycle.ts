@@ -1,0 +1,71 @@
+import { ProgressionStore } from './progression';
+import type { GameCore } from './game';
+
+/** 退出当前对局回到关卡选择界面（保留成长存档）。 */
+export function returnToMenu(game: GameCore): void {
+  game.phase = 'menu';
+  game.towers = [];
+  game.enemies = [];
+  game.projectiles = [];
+  game.effects = [];
+  game.signChoices = [];
+  game.activeSkill = null;
+  game.autoStartTimer = 0;
+  game.result = undefined;
+  game.emit({ type: 'phase', text: 'menu' });
+}
+
+/** 开启指定棋阵，重置局内状态、禁用元素与灵签编译缓存。 */
+export function startStage(game: GameCore, stageNo: number, endless = false): void {
+  if (!endless && !game.debugUnlocked && stageNo > game.unlockedStage) {
+    game.emit({ type: 'message', text: '该棋阵尚未解锁' });
+    return;
+  }
+  game.stage = Math.max(1, Math.min(10, stageNo));
+  game.endless = endless;
+  game.round = 1;
+  game.wave = 1;
+  game.totalRounds = endless ? Number.MAX_SAFE_INTEGER : (game.registry.stageByNo.get(game.stage)?.rounds ?? 4);
+  game.towers = [];
+  game.enemies = [];
+  game.projectiles = [];
+  game.effects = [];
+  game.selectedSigns = [];
+  game.signChoices = [];
+  game.skillCooldowns = {};
+  game.activeSkill = null;
+  game.autoStartTimer = 0;
+  game.stats = game.emptyStats();
+  game.result = undefined;
+  game.disableNextRoundPoints = false;
+  game.rerollCount = 0;
+  game.freeSignPending = 0;
+  game.bannedElements = endless ? [] : game.signs.pickBans(
+    game.registry.stageByNo.get(game.stage)?.banCount ?? 0, game.rng,
+  );
+  game.recompile();
+  game.refreshCoreHp();
+  game.coreHp = game.maxCoreHp;
+  game.points = game.prog.startPoints + game.compiler.stats.global.startPointsAdd;
+  game.phase = 'prep';
+  game.emit({ type: 'phase', text: 'prep' });
+}
+
+/** 结束对局并结算解锁、经验与最高波次记录。 */
+export function finishGame(game: GameCore, result: 'win' | 'lose'): void {
+  game.clearTransient();
+  game.autoStartTimer = 0;
+  game.result = result;
+  game.phase = 'result';
+  game.emit({ type: 'result', text: result });
+  if (result === 'win') {
+    if (!game.endless) {
+      game.unlockedStage = Math.max(game.unlockedStage, Math.min(10, game.stage + 1));
+      game.addExp(150 + ProgressionStore.evaluateChallenges(game.stats));
+    } else {
+      game.endlessBest = Math.max(game.endlessBest, game.wave);
+      game.addExp(game.wave * 10);
+    }
+    game.save();
+  }
+}
