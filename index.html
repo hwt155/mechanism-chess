@@ -14,7 +14,6 @@
         <div class="title-backdrop" style="background-image:url('/assets/official/01-banner.jpg')"></div>
         <div class="title-vignette"></div>
         <div class="title-content">
-          <div class="title-ornament"><span class="orn-dot"></span> 稻妻 · 棋戏 <span class="orn-dot"></span></div>
           <h1 class="title-main">机关棋谭<span class="title-dot">·</span>灵妙之局</h1>
           <p class="title-sub">布阵御敌 · 抽签构筑 · 弈棋成局</p>
           <div class="title-actions">
@@ -30,7 +29,6 @@
           </div>
           <div id="title-progress" class="title-progress"></div>
         </div>
-        <div class="title-footer">玩法复刻 · 素材取自米哈游官网玩法说明页，仅供本地学习与非商业用途</div>
       </section>
 
       <!-- ② 关卡选择页 -->
@@ -53,10 +51,20 @@
           <div id="countdown" class="wave-countdown hidden"></div>
         </div>
 
+        <!-- 左侧灵签经验木牌竖条：自下而上填充，满时自动弹出选签，亦可点击或按 Q 领取余下待领次数 -->
+        <button id="sign-xp-bar" class="sign-xp-bar hidden" title="灵签经验（快捷键 Q）">
+          <span class="xp-picks hidden" id="sign-xp-picks">0</span>
+          <span class="xp-emblem">签</span>
+          <span class="xp-track"><span class="xp-fill" id="sign-xp-fill"></span></span>
+          <span class="xp-text" id="sign-xp-text">0/120</span>
+          <span class="xp-cta" id="sign-xp-cta">经验</span>
+        </button>
+
         <header class="game-topbar">
           <div class="gt-left">
             <span id="hud-stage" class="gt-stage">第1局 · 枕仙桥</span>
             <span id="phase-badge" class="badge">准备阶段</span>
+            <button id="focus-badge" class="focus-badge hidden" title="点击取消集火">◎ 集火中</button>
           </div>
           <div class="gt-stats">
             <span class="stat-chip coin" title="奇术点"><svg class="chip-ico" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10" fill="#ffc93c" stroke="#a45e12" stroke-width="2"/><circle cx="12" cy="12" r="6.5" fill="none" stroke="#fff1b8" stroke-width="1.6"/><path d="M12 7v10M9.5 9.5h5M9.5 14.5h5" stroke="#a45e12" stroke-width="1.6" stroke-linecap="round"/></svg><b id="hud-points">--</b></span>

@@ -32,8 +32,8 @@ export class AppUI implements ModalHost, DebugHost {
 
   /** 挂载 UI：初始化技能栏、事件绑定、三段式首屏与倒计时定时器。 */
   mount(): void {
-    // 对局页无下边栏，仅预留顶部状态栏安全区
-    this.renderer.setSafeInsets(70, 6);
+    // 对局页无下边栏，预留顶部状态栏与左侧灵签经验条安全区
+    this.renderer.setSafeInsets(70, 6, 58);
     // 禁止指定元素以外的原生拖拽（文字、图片、画布）；调试面板标题栏仍由指针事件拖动
     document.addEventListener('dragstart', (ev) => {
       const target = ev.target as HTMLElement | null;
@@ -143,6 +143,13 @@ export class AppUI implements ModalHost, DebugHost {
     });
     $('btn-debug-close').addEventListener('click', () => this.setDebugOpen(false));
 
+    $('focus-badge').addEventListener('click', () => {
+      this.game.setFocusEnemy(null);
+      this.refresh();
+    });
+    $('sign-xp-bar').addEventListener('click', () => {
+      if (this.game.claimXpSignPick()) this.refresh();
+    });
     $('btn-round').addEventListener('click', () => this.game.startRound());
     $('btn-pause').addEventListener('click', () => {
       if (this.loop.isPaused()) this.modals.resumeFromPause();
@@ -188,6 +195,14 @@ export class AppUI implements ModalHost, DebugHost {
         this.refresh();
         return;
       }
+      // 点击敌人设为集火目标（同目标再点或点空地取消），优先于安置点交互
+      if (this.game.toggleFocusAt(p.x, p.y)) {
+        this.renderer.setSelectedTower(null);
+        this.hidePopover();
+        this.refresh();
+        return;
+      }
+      this.game.setFocusEnemy(null);
       // 保卫萝卜式：点击安置点 → 空位弹出机关选择盘，已有棋子弹出铲除气泡
       const pad = this.game.snapToPad(p.x, p.y, 24);
       if (pad) {
@@ -224,11 +239,14 @@ export class AppUI implements ModalHost, DebugHost {
       } else if (ev.code === 'Space' && this.screen === 'game') {
         ev.preventDefault();
         if (this.game.phase === 'prep') this.game.startRound();
+      } else if ((ev.key === 'q' || ev.key === 'Q') && this.screen === 'game') {
+        if (this.game.claimXpSignPick()) this.refresh();
       } else if (ev.key === 'Escape') {
         if (this.screen === 'game' && this.modal !== 'none') this.modals.resumeFromPause();
         else if (this.modal === 'codex') this.closeModal();
         else {
           this.game.selectSkill(null);
+          this.game.setFocusEnemy(null);
           this.hidePopover();
           this.refresh();
         }
@@ -352,6 +370,7 @@ export class AppUI implements ModalHost, DebugHost {
     $('hud-round').textContent = g.phase === 'menu' ? '第 - 轮'
       : g.endless ? `无限第 ${g.wave} 波` : `第 ${g.round}/${g.totalRounds} 轮`;
     $('btn-round').classList.toggle('hidden', g.phase !== 'prep');
+    $('focus-badge').classList.toggle('hidden', g.focusEnemyId === null);
     $('btn-speed').textContent = `${this.speed}×`;
 
     for (const el of document.querySelectorAll<HTMLButtonElement>('[data-skill]')) {
@@ -370,6 +389,25 @@ export class AppUI implements ModalHost, DebugHost {
     if (g.phase !== 'result' && this.modal === 'result') this.closeModal();
     this.modals.updatePauseInfo();
     this.updateCountdown();
+    this.updateSignXpBar();
     void this.statsRef;
+  }
+
+  /** 刷新左侧灵签经验木牌竖条：自下而上填充、金色呼吸与可领次数角标。 */
+  private updateSignXpBar(): void {
+    const g = this.game;
+    const bar = $('sign-xp-bar') as HTMLButtonElement;
+    bar.classList.toggle('hidden',
+      this.screen !== 'game' || g.phase === 'menu' || g.phase === 'result');
+    const pct = Math.min(100, Math.round((g.signXp / Math.max(1, g.signXpThreshold)) * 100));
+    $('sign-xp-fill').style.height = `${pct}%`;
+    $('sign-xp-text').textContent = `${g.signXp}/${g.signXpThreshold}`;
+    const ready = g.pendingSignPicks > 0;
+    bar.classList.toggle('ready', ready);
+    bar.disabled = !ready;
+    $('sign-xp-cta').textContent = ready ? '可抽签' : `${pct}%`;
+    const picks = $('sign-xp-picks');
+    picks.textContent = ready ? String(g.pendingSignPicks) : '';
+    picks.classList.toggle('hidden', !ready);
   }
 }

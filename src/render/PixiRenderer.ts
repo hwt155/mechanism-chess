@@ -5,6 +5,7 @@ import { computeTowerRange } from '../core/systems/combat';
 import { SKILL_RADIUS } from '../core/game';
 import { BoardPainter, type RenderContext, type TextOptions } from './boardPainter';
 import { drawEnemy } from './enemyPainter';
+import { drawFocusLock } from './focusPainter';
 import { drawReactionShape } from './reactionShapes';
 import { emptyCompilerStats, resolveSignTower } from './towerHelpers';
 import {
@@ -20,6 +21,7 @@ export class PixiRenderer implements RenderContext {
   readonly dynamicBoardLayer = new Container();
   private towerLayer = new Container();
   readonly enemyLayer = new Container();
+  readonly focusLayer = new Container();
   private fxLayer = new Container();
   readonly overlayLayer = new Container();
   private backend = 'unknown';
@@ -40,6 +42,7 @@ export class PixiRenderer implements RenderContext {
   showEndHp = true;
   private safeTop = 0;
   private safeBottom = 0;
+  private safeLeft = 0;
 
   constructor(
     private readonly host: HTMLElement,
@@ -72,7 +75,7 @@ export class PixiRenderer implements RenderContext {
     this.backend = String(this.app.renderer.type);
     this.board.addChild(
       this.staticLayer, this.dynamicBoardLayer, this.towerLayer,
-      this.enemyLayer, this.fxLayer, this.overlayLayer,
+      this.enemyLayer, this.focusLayer, this.fxLayer, this.overlayLayer,
     );
     this.app.stage.addChild(this.board);
     window.addEventListener('resize', this.fit);
@@ -85,10 +88,11 @@ export class PixiRenderer implements RenderContext {
   setShowHp(v: boolean): void { this.showHp = v; }
   setShowEndHp(v: boolean): void { this.showEndHp = v; }
 
-  /** 预留顶部状态栏安全区，避免 HUD 遮挡棋盘安置点。 */
-  setSafeInsets(top: number, bottom: number): void {
+  /** 预留顶部状态栏与左侧灵签经验条安全区，避免 HUD 遮挡棋盘安置点。 */
+  setSafeInsets(top: number, bottom: number, left = 0): void {
     this.safeTop = top;
     this.safeBottom = bottom;
+    this.safeLeft = left;
     this.fit();
   }
 
@@ -126,11 +130,12 @@ export class PixiRenderer implements RenderContext {
     const { cols, rows, cellPx } = this.catalog.maps.meta.grid!;
     const w = cols * cellPx;
     const h = rows * cellPx;
+    const availW = Math.max(200, hostW - this.safeLeft);
     const availH = Math.max(200, hostH - this.safeTop - this.safeBottom);
     // 全屏对局页：棋盘铺满安全区，不再设置 1.45 上限
-    const scale = Math.min(hostW / w, availH / h, 2.2);
+    const scale = Math.min(availW / w, availH / h, 2.2);
     this.board.scale.set(scale);
-    this.board.x = (hostW - w * scale) / 2;
+    this.board.x = this.safeLeft + (availW - w * scale) / 2;
     this.board.y = this.safeTop + (availH - h * scale) / 2;
   };
 
@@ -195,11 +200,16 @@ export class PixiRenderer implements RenderContext {
     this.boardPainter.drawPortals(snap);
     this.releaseAll(this.towerLayer, this.towerViews);
     this.releaseAll(this.enemyLayer, this.enemyViews);
+    this.releaseAll(this.focusLayer);
     this.releaseAll(this.fxLayer);
     this.releaseAll(this.overlayLayer);
 
     for (const t of snap.towers) this.drawTower(t, snap);
     for (const e of snap.enemies) this.drawEnemy(e);
+    if (snap.focusEnemyId !== null) {
+      const focus = snap.enemies.find((e) => e.id === snap.focusEnemyId);
+      if (focus) drawFocusLock(this, focus);
+    }
     for (const p of snap.projectiles) this.drawProjectile(p);
     for (const fx of snap.effects) this.drawEffect(fx);
     this.drawOverlay(snap);

@@ -10,7 +10,11 @@ export function createSnapshot(game: GameCore): GameSnapshot {
     projectiles: game.projectiles, effects: game.effects, selectedSigns: game.selectedSigns,
     signChoices: game.signChoices, bannedElements: game.bannedElements,
     freeRerolls: game.freeRerolls, rerollCost: game.rerollCost,
+    paidRerollCount: game.paidRerollCount,
+    signXp: game.signXp, signXpThreshold: game.signXpThreshold,
+    pendingSignPicks: game.pendingSignPicks, signPickSource: game.signPickSource,
     activeSkill: game.activeSkill, skillCooldowns: { ...game.skillCooldowns },
+    focusEnemyId: game.focusEnemyId, targetPriority: 'lowestHp',
     autoStartTimer: game.autoStartTimer,
     stats: { ...game.stats }, result: game.result,
   };

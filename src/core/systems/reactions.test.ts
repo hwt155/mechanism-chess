@@ -23,7 +23,7 @@ function enemy(aura?: string, shield?: string): RuntimeEnemy {
   return {
     id: 1, defId: 'hillichurl', name: '丘丘人', hp: 10000, maxHp: 10000,
     speed: 40, radius: 11, shield: shield ? { element: shield, hp: 5000, maxHp: 5000 } : null,
-    points: 25, boss: false, pathIndex: 0, segT: 0, progress: 0, x: 100, y: 100,
+    points: 25, signExp: 10, boss: false, pathIndex: 0, segT: 0, progress: 0, x: 100, y: 100,
     auras: new Map(aura ? [[aura, 8]] : []), frozenTimer: 0, bindTimer: 0, slowFactor: 1,
     physResistDown: 0, physResistTimer: 0, dotTimer: 0, dotInterval: 0.5, dotDps: 0,
     dotElement: '', healTimer: 0, healRatio: 0, regenPerSec: 0, defAdd: 0,
@@ -73,7 +73,7 @@ describe('护盾克制', () => {
     let kills = 0;
     const ctx = {
       enemies: [weak, strong], towers: [], projectiles: [], effects: [],
-      stats: emptyStats(), paths: [[[0, 5], [19, 5]]], cellPx: 40,
+      stats: emptyStats(), paths: [[[0, 5], [19, 5]]], cellPx: 40, focusEnemyId: null,
       emit: () => {}, onKill: () => { kills++; }, onLeak: () => {}, nextId: (() => { let i = 1; return () => i++; })(),
     };
     combat.damage(strong, 1000, 'physical', ctx);

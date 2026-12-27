@@ -6,6 +6,7 @@ import type {
 import { SpatialHash } from './spatialHash';
 import { ReactionSystem } from './reactions';
 import { advanceAlongPath, updateEnemies } from './motion';
+import { selectSecondaryTarget, selectTarget } from './targeting';
 
 export interface CombatContext {
   enemies: RuntimeEnemy[];
@@ -15,6 +16,8 @@ export interface CombatContext {
   stats: AggregateStats;
   paths: number[][][];
   cellPx: number;
+  /** 玩家手动集火目标；射程内存在时优先攻击它。 */
+  focusEnemyId: number | null;
   emit: (e: GameEvent) => void;
   onKill: (enemy: RuntimeEnemy) => void;
   onLeak: (enemy: RuntimeEnemy) => void;
@@ -125,9 +128,8 @@ export class CombatSystem {
       if (t.cooldown > 0) continue;
       const range = computeTowerRange(def, ctx.stats);
       const near = this.enemyHash.query(t.x, t.y, range, this.queryBuf);
-      if (near.length === 0) continue;
-      let target = near[0];
-      for (const e of near) if (e.progress > target.progress) target = e;
+      const target = selectTarget(near, ctx.focusEnemyId);
+      if (!target) continue;
       t.facing = Math.atan2(target.y - t.y, target.x - t.x);
 
       const atk = this.attackOf(def, ctx.stats) * (1 + agg.auraBonus);
@@ -157,7 +159,7 @@ export class CombatSystem {
         this.applyHit(target, dmg, def.element, agg.masteryLevel, splash, ctx);
       }
       if (behaviors.has('extraTarget')) {
-        const second = near.find((e) => e !== target && e.alive);
+        const second = selectSecondaryTarget(near, target.id);
         if (second) this.applyHit(second, dmg * 0.8, def.element, agg.masteryLevel, 0, ctx);
       }
     }
@@ -195,9 +197,11 @@ export class CombatSystem {
         });
       }
       if (behaviors.has('markTarget')) {
-        const target = near.reduce((a, b) => (b.progress > a.progress ? b : a), near[0]);
-        target.markTimer = 15;
-        target.markBonus = 0.75;
+        const target = selectTarget(near, ctx.focusEnemyId);
+        if (target) {
+          target.markTimer = 15;
+          target.markBonus = 0.75;
+        }
       }
     }
   }
@@ -213,8 +217,8 @@ export class CombatSystem {
         continue;
       }
       const near = this.enemyHash.query(p.x, p.y, 18, this.queryBuf);
-      if (near.length === 0) continue;
-      const target = near.reduce((a, b) => (b.progress > a.progress ? b : a), near[0]);
+      const target = selectTarget(near, ctx.focusEnemyId);
+      if (!target) continue;
       this.applyHit(target, p.damage, p.element, p.mastery, p.splash, ctx);
       p.alive = false;
     }
@@ -300,8 +304,8 @@ export class CombatSystem {
       t.cooldown = Math.max(0, t.cooldown - dt);
       if (t.cooldown > 0) continue;
       const near = this.enemyHash.query(t.x, t.y, def.range, this.queryBuf);
-      if (near.length === 0) continue;
-      const target = near.reduce((a, b) => (b.progress > a.progress ? b : a), near[0]);
+      const target = selectTarget(near, ctx.focusEnemyId);
+      if (!target) continue;
       if (def.id === 'bind') {
         const duration = (def.bindDuration ?? 3) + (this.triggerSet.has('bindDurationAdd') ? 2 : 0);
         target.bindTimer = Math.max(target.bindTimer, duration);

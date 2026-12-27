@@ -10,7 +10,15 @@ export function returnToMenu(game: GameCore): void {
   game.effects = [];
   game.signChoices = [];
   game.activeSkill = null;
+  game.focusEnemyId = null;
   game.autoStartTimer = 0;
+  game.signXp = 0;
+  game.signXpPicks = 0;
+  game.signXpThreshold = game.signXpThresholdFor(1);
+  game.pendingSignPicks = 0;
+  game.signPickSource = null;
+  game.freeRerolls = 0;
+  game.paidRerollCount = 0;
   game.result = undefined;
   game.emit({ type: 'phase', text: 'menu' });
 }
@@ -34,12 +42,22 @@ export function startStage(game: GameCore, stageNo: number, endless = false): vo
   game.signChoices = [];
   game.skillCooldowns = {};
   game.activeSkill = null;
+  game.focusEnemyId = null;
   game.autoStartTimer = 0;
   game.stats = game.emptyStats();
   game.result = undefined;
   game.disableNextRoundPoints = false;
   game.rerollCount = 0;
   game.freeSignPending = 0;
+  game.freeRerolls = 0;
+  game.paidRerollCount = 0;
+  game.rerollCost = game.catalog.progression.rerollCost;
+  game.signXp = 0;
+  game.signXpPicks = 0;
+  game.signXpThreshold = game.signXpThresholdFor(1);
+  game.pendingSignPicks = 0;
+  game.signPickSource = null;
+  game.signReturnPhase = 'prep';
   game.bannedElements = endless ? [] : game.signs.pickBans(
     game.registry.stageByNo.get(game.stage)?.banCount ?? 0, game.rng,
   );

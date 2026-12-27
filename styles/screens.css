@@ -16,8 +16,6 @@
   border: 5px solid var(--wood-deep); border-radius: 30px;
   box-shadow: 0 8px 0 var(--wood-2), 0 22px 55px rgba(20,30,45,0.45), inset 0 0 0 3px #fff;
 }
-.title-ornament { color: var(--orange-deep); letter-spacing: 6px; font-size: 13px; font-weight: 700; margin-bottom: 12px; }
-.orn-dot { display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: var(--orange); vertical-align: middle; margin: 0 5px; }
 .title-main {
   margin: 0; font-size: 46px; font-weight: 900; letter-spacing: 6px; color: var(--wood-dark);
   text-shadow: 0 3px 0 #fff, 0 6px 0 #e8bf82;
@@ -26,10 +24,6 @@
 .title-sub { margin: 14px 0 28px; color: var(--muted); letter-spacing: 4px; font-size: 15px; font-weight: 700; }
 .title-actions { display: flex; justify-content: center; gap: 14px; flex-wrap: wrap; }
 .title-progress { margin-top: 24px; color: var(--wood-2); font-size: 12px; font-weight: 700; }
-.title-footer {
-  position: absolute; bottom: 14px; z-index: 2; color: rgba(255,255,255,0.88);
-  font-size: 11px; text-shadow: 0 1px 3px rgba(0,0,0,0.5);
-}
 
 /* ── ② 关卡选择页 ── */
 .stage-screen { overflow: auto; padding-bottom: 28px; }
@@ -105,6 +99,11 @@
 .badge {
   padding: 3px 10px; border: 2px solid var(--wood-2); border-radius: 12px;
   background: #fffaf0; font-size: 11px; font-weight: 800; color: var(--orange-deep); white-space: nowrap;
+}
+.focus-badge {
+  padding: 3px 9px; border: 2px solid #c94638; border-radius: 12px;
+  background: #fff0ea; font-size: 11px; font-weight: 900; color: #c94638; white-space: nowrap; cursor: pointer;
+  box-shadow: 0 2px 0 rgba(201, 70, 56, .35);
 }
 .round-btn {
   width: 40px; height: 40px; flex-shrink: 0; display: inline-flex; align-items: center; justify-content: center;

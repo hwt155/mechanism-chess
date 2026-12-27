@@ -20,6 +20,8 @@ export interface CombatHost {
   towers: RuntimeTower[];
   projectiles: RuntimeProjectile[];
   effects: RuntimeEffect[];
+  /** 当前集火目标 ID；null 表示按血量最少索敌。 */
+  focusEnemyId: number | null;
   emit(e: GameEvent): void;
   onKill(e: RuntimeEnemy): void;
   onLeak(e: RuntimeEnemy): void;
@@ -36,6 +38,7 @@ export function createCombatContext(host: CombatHost): CombatContext {
     stats: host.compilerStats,
     paths: resolveStagePaths(host.registry, host.stage, host.endless),
     cellPx: host.catalog.maps.meta.grid!.cellPx,
+    focusEnemyId: host.focusEnemyId,
     emit: host.emit.bind(host),
     onKill: (e) => host.onKill(e),
     onLeak: (e) => host.onLeak(e),

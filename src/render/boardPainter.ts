@@ -19,6 +19,7 @@ export interface RenderContext {
   readonly showEndHp: boolean;
   readonly staticLayer: Container;
   readonly dynamicBoardLayer: Container;
+  readonly focusLayer: Container;
   readonly overlayLayer: Container;
   acquire(): Graphics;
   releaseAll(layer: Container, map?: Map<number, Graphics>): void;

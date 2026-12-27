@@ -15,6 +15,7 @@ import {
   buildTower, canBuildAt, removeTower, replaceTower,
   rotateTower, snapToPad, towerRange, type TowerState,
 } from './systems/build';
+import { pickEnemyAt } from './systems/targeting';
 import { ProgressionStore, type SaveStore } from './progression';
 import { SignFlow, type SignFlowState } from './signFlow';
 import { DebugActions, type DebugHost } from './debug';
@@ -59,10 +60,21 @@ export class GameCore implements TowerState, SignFlowState, DebugHost {
   selectedSigns: SignEntry[] = [];
   signChoices: SignChoice[] = [];
   bannedElements: string[] = [];
-  freeRerolls = 3;
-  rerollCost = 50;
+  freeRerolls = 1;
+  rerollCost = 25;
+  paidRerollCount = 0;
+  /** 局内灵签经验：与弈棋术经验完全独立，不写入存档。 */
+  signXp = 0;
+  signXpPicks = 0;
+  signXpThreshold = 120;
+  pendingSignPicks = 0;
+  signPickSource: 'wave' | 'xp' | null = null;
+  /** 经验触发选签前的阶段，关闭弹窗后恢复（battle 时不自动开下一波）。 */
+  signReturnPhase: 'prep' | 'battle' = 'prep';
   activeSkill: string | null = null;
   skillCooldowns: Record<string, number> = {};
+  /** 玩家手动锁定的集火目标；射程内存在时所有机关优先攻击之。 */
+  focusEnemyId: number | null = null;
   /** 准备阶段自动开下一波倒计时（>0 时显示倒计时并自动 startRound）。 */
   autoStartTimer = 0;
   result?: 'win' | 'lose';
@@ -71,6 +83,8 @@ export class GameCore implements TowerState, SignFlowState, DebugHost {
   private pendingSpawns: Array<SpawnRequest & { at: number }> = [];
   private roundTime = 0;
   private idSeq = 1;
+  /** 标记当前处于 step() 内，避免战斗帧中途切阶段打断本帧波次结算。 */
+  private inStep = false;
   private listeners = new Set<(e: GameEvent) => void>();
   readonly rng: () => number;
   disableNextRoundPoints = false;
@@ -91,6 +105,8 @@ export class GameCore implements TowerState, SignFlowState, DebugHost {
     this.signFlow = new SignFlow(this);
     this.debugActions = new DebugActions(this);
     this.rng = rng;
+    this.signXpThreshold = this.signXpThresholdFor(1);
+    this.rerollCost = catalog.progression.rerollCost;
     this.load();
   }
 
@@ -158,6 +174,45 @@ export class GameCore implements TowerState, SignFlowState, DebugHost {
     });
   }
 
+  /** 计算第 n 次经验选签所需阈值（n 从 1 起，公式见 progression.json.signXpCurve）。 */
+  signXpThresholdFor(n: number): number {
+    const c = this.catalog.progression.signXpCurve;
+    const k = Math.max(0, n - 1);
+    return Math.round(c.base + c.linear * k + c.quadratic * k * k);
+  }
+
+  /** 累加局内灵签经验，溢出结转至下一条，满阈值时立即弹出选签（战斗帧内延至本帧结算后）。 */
+  addSignXp(amount: number): void {
+    if (amount <= 0) return;
+    this.signXp += amount;
+    while (this.signXp >= this.signXpThreshold) {
+      this.signXp -= this.signXpThreshold;
+      this.signXpPicks++;
+      this.pendingSignPicks++;
+      this.signXpThreshold = this.signXpThresholdFor(this.signXpPicks + 1);
+      this.emit({ type: 'message', text: '灵签经验已满，获得一次选签机会' });
+    }
+    // 战斗帧内不打断本帧结算，统一由 step() 末尾弹出；其他调用（如调试）即时弹出
+    if (!this.inStep) this.autoClaimXpPick();
+  }
+
+  /** 有待领经验选签且处于对局阶段时，立即弹出下一次选签弹窗。 */
+  autoClaimXpPick(): void {
+    if (this.pendingSignPicks <= 0) return;
+    if (this.phase !== 'prep' && this.phase !== 'battle') return;
+    this.claimXpSignPick();
+  }
+
+  /** 领取一次经验选签机会：暂停逻辑帧并打开选签弹窗，关闭后恢复原阶段。 */
+  claimXpSignPick(): boolean {
+    if (this.pendingSignPicks <= 0) return false;
+    if (this.phase !== 'prep' && this.phase !== 'battle') return false;
+    this.signReturnPhase = this.phase;
+    this.pendingSignPicks--;
+    this.signFlow.enter('xp');
+    return true;
+  }
+
   /** 退出当前对局回到关卡选择界面（保留成长存档）。 */
   returnToMenu(): void { returnToMenu(this); }
 
@@ -194,16 +249,27 @@ export class GameCore implements TowerState, SignFlowState, DebugHost {
     this.emit({ type: 'phase', text: 'battle' });
   }
 
-  /** 清理波次结束后的残留特效与弹道，避免「超载」等飘字滞留在选签弹窗背后。 */
-  /** 清理波次结束后的残留特效与弹道。 */
+  /** 清理波次结束后的残留特效、弹道与集火锁定。 */
   clearTransient(): void {
     this.effects = [];
     this.projectiles = [];
     this.activeSkill = null;
+    this.focusEnemyId = null;
   }
 
-  /** 推进一个固定步长：处理自动开波、刷怪、战斗结算与轮次切换。 */
+  /** 推进一个固定步长：先完成本帧战斗与波次结算，再自动弹出经验满的选签弹窗。 */
   step(dt: number): void {
+    this.inStep = true;
+    try {
+      this.stepLogic(dt);
+    } finally {
+      this.inStep = false;
+    }
+    this.autoClaimXpPick();
+  }
+
+  /** 单步逻辑：自动开波、刷怪、战斗结算与轮次切换。 */
+  private stepLogic(dt: number): void {
     if (this.phase === 'prep' && this.autoStartTimer > 0) {
       this.autoStartTimer = Math.max(0, this.autoStartTimer - dt);
       if (this.autoStartTimer === 0) {
@@ -283,6 +349,8 @@ export class GameCore implements TowerState, SignFlowState, DebugHost {
       this.stats.pointsEarned += gain;
     }
     this.emit({ type: 'kill', x: e.x, y: e.y, value: e.points });
+    this.addSignXp(e.signExp);
+    if (this.focusEnemyId === e.id) this.setFocusEnemy(null);
   }
 
   /** 敌人漏怪结算：扣减完整值并派发漏怪提示。 */
@@ -291,6 +359,7 @@ export class GameCore implements TowerState, SignFlowState, DebugHost {
     this.coreHp = Math.max(0, this.coreHp - loss);
     this.stats.coreLoss += loss;
     this.emit({ type: 'leak', text: `漏怪 -${loss}`, x: e.x, y: e.y });
+    if (this.focusEnemyId === e.id) this.setFocusEnemy(null);
   }
 
   /** 结束对局并结算解锁、经验与最高波次记录。 */
@@ -328,8 +397,8 @@ export class GameCore implements TowerState, SignFlowState, DebugHost {
 
   // ── 灵妙签（委托 signFlow.ts） ──
 
-  /** 进入抽签阶段并生成候选签。 */
-  enterSignPhase(): void { this.signFlow.enter(); }
+  /** 进入波次固定抽签阶段并生成候选签。 */
+  enterSignPhase(): void { this.signFlow.enter('wave'); }
 
   /** 重抽候选签。 */
   rerollSigns(): boolean { return this.signFlow.reroll(); }
@@ -348,8 +417,31 @@ export class GameCore implements TowerState, SignFlowState, DebugHost {
   debugGrantSign(signId: string): SignEntry | null { return this.debugActions.grantSign(signId); }
   debugClearBans(): void { this.debugActions.clearBans(); }
   debugRerollChoices(): void { this.debugActions.rerollChoices(); }
+  debugAddSignXp(amount: number): void { this.debugActions.addSignXp(amount); }
   debugSpawn(enemyId: string, count = 1): void { this.debugActions.spawn(enemyId, count); }
   debugClearWave(): void { this.debugActions.clearWave(); }
+
+  // ── 手动集火索敌 ──
+
+  /** 设置或取消集火目标；目标不存在或已死亡时自动取消并派发 focus 事件。 */
+  setFocusEnemy(id: number | null): void {
+    const next = id !== null && this.enemies.some((e) => e.alive && e.id === id) ? id : null;
+    if (next === this.focusEnemyId) return;
+    this.focusEnemyId = next;
+    const target = next === null ? undefined : this.enemies.find((e) => e.id === next);
+    this.emit({ type: 'focus', text: target ? '集火' : undefined, x: target?.x, y: target?.y });
+  }
+
+  /** 点击世界坐标命中敌人时切换集火；点空地取消集火，返回是否命中敌人。 */
+  toggleFocusAt(x: number, y: number, extraRadius = 8): boolean {
+    const enemy = pickEnemyAt(this.enemies, x, y, extraRadius);
+    if (!enemy) {
+      this.setFocusEnemy(null);
+      return false;
+    }
+    this.setFocusEnemy(this.focusEnemyId === enemy.id ? null : enemy.id);
+    return true;
+  }
 
   // ── 玩家主动元素技能 ──
 

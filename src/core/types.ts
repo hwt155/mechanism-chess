@@ -27,6 +27,8 @@ export interface RuntimeEnemy {
   radius: number;
   shield: ShieldState | null;
   points: number;
+  /** 击杀该敌人发放的局内灵签经验。 */
+  signExp: number;
   boss: boolean;
   pathIndex: number;
   segT: number;
@@ -144,10 +146,25 @@ export interface GameSnapshot {
   selectedSigns: SignEntry[];
   signChoices: SignChoice[];
   bannedElements: string[];
+  /** 本次选签弹窗剩余免费刷新次数（0 或 1）。 */
   freeRerolls: number;
+  /** 本次选签弹窗下一次付费刷新价格（奇术点）。 */
   rerollCost: number;
+  /** 已累计付费刷新次数，用于递增计价。 */
+  paidRerollCount: number;
+  /** 局内灵签经验值与当前阈值。 */
+  signXp: number;
+  signXpThreshold: number;
+  /** 经验满后待领取的选签机会数。 */
+  pendingSignPicks: number;
+  /** 当前选签弹窗来源：wave 为波次固定选签，xp 为经验触发选签。 */
+  signPickSource: 'wave' | 'xp' | null;
   activeSkill: string | null;
   skillCooldowns: Record<string, number>;
+  /** 玩家手动点击锁定的集火目标；null 表示按默认策略（血量最少）索敌。 */
+  focusEnemyId: number | null;
+  /** 默认索敌策略，当前固定为「血量最少」，预留后续扩展。 */
+  targetPriority: 'lowestHp';
   autoStartTimer: number;
   stats: GameStats;
   result?: 'win' | 'lose';
@@ -156,7 +173,7 @@ export interface GameSnapshot {
 export interface GameEvent {
   type:
     | 'phase' | 'spawn' | 'kill' | 'leak' | 'build' | 'remove' | 'replace'
-    | 'sign' | 'reaction' | 'skill' | 'result' | 'message' | 'reroll';
+    | 'sign' | 'reaction' | 'skill' | 'result' | 'message' | 'reroll' | 'focus';
   text?: string;
   value?: number;
   x?: number;
