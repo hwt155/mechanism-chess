@@ -1,0 +1,99 @@
+import { describe, expect, it } from 'vitest';
+import { catalog } from '../data/catalog';
+import { GameCore, type SaveStore } from './game';
+import { signToModifiers } from './systems/signEffects';
+
+function rng(seed = 42): () => number {
+  let s = seed;
+  return () => {
+    s = (s * 1664525 + 1013904223) >>> 0;
+    return s / 4294967296;
+  };
+}
+
+function memoryStore(): SaveStore {
+  const m = new Map<string, string>();
+  return { getItem: (k) => m.get(k) ?? null, setItem: (k, v) => m.set(k, v) };
+}
+
+describe('GameCore 核心循环', () => {
+  it('启动棋阵后进入准备阶段并正确初始化经济与完整值', () => {
+    const game = new GameCore(catalog, rng(), memoryStore());
+    game.startStage(1);
+    expect(game.phase).toBe('prep');
+    expect(game.coreHp).toBe(20);
+    expect(game.points).toBe(3500);
+    expect(game.bannedElements).toEqual([]);
+  });
+
+  it('建造、旋转、改建与拆除（返还 80%）', () => {
+    const game = new GameCore(catalog, rng(), memoryStore());
+    game.startStage(1);
+    const [cx, cy] = catalog.maps.maps[0].pads[0];
+    const cell = catalog.maps.meta.grid!.cellPx;
+    const x = cx * cell + cell / 2;
+    const y = cy * cell + cell / 2;
+    const tower = game.buildTower('water', x, y);
+    expect(tower).not.toBeNull();
+    expect(game.points).toBe(3500 - 500);
+    expect(game.buildTower('fire', x, y)).toBeNull();
+    expect(game.rotateTower(tower!.id)).toBe(false);
+    game.level = 2;
+    expect(game.replaceTower(tower!.id, 'wind')).toBe(true);
+    expect(game.rotateTower(tower!.id)).toBe(true);
+    expect(tower!.defId).toBe('wind');
+    const before = game.points;
+    expect(game.removeTower(tower!.id)).toBe(true);
+    expect(game.points).toBe(before + 400);
+  });
+
+  it('打完一轮后进入抽签阶段，选签后更新编译缓存', () => {
+    const game = new GameCore(catalog, rng(), memoryStore());
+    game.startStage(1);
+    game.startRound();
+    let guard = 0;
+    while (game.phase === 'battle' && guard++ < 20000) game.step(1 / 60);
+    expect(game.phase).toBe('sign');
+    expect(game.signChoices.length).toBeGreaterThan(0);
+    const rev = game.compiler.stats.revision;
+    expect(game.pickSign(0)).toBe(true);
+    expect(game.compiler.stats.revision).toBeGreaterThan(rev);
+    expect(game.phase).toBe('prep');
+    expect(game.selectedSigns.length).toBeGreaterThanOrEqual(1);
+  });
+
+  it('玩家主动元素技能可对敌人附着元素并触发反应', () => {
+    const game = new GameCore(catalog, rng(), memoryStore());
+    game.startStage(1);
+    game.startRound();
+    for (let i = 0; i < 120; i++) game.step(1 / 60);
+    expect(game.enemies.length).toBeGreaterThan(0);
+    const e = game.enemies[0];
+    game.selectSkill('hydro');
+    expect(game.castSkill(e.x, e.y)).toBe(true);
+    expect(e.auras.has('hydro')).toBe(true);
+    game.skillCooldowns.pyro = 0;
+    game.selectSkill('pyro');
+    expect(game.castSkill(e.x, e.y)).toBe(true);
+    expect(e.auras.has('hydro')).toBe(false);
+  });
+
+  it('存档读写弈棋术等级与解锁关卡', () => {
+    const store = memoryStore();
+    const game = new GameCore(catalog, rng(), store);
+    game.addExp(1000);
+    expect(game.level).toBe(2);
+    const reloaded = new GameCore(catalog, rng(), store);
+    expect(reloaded.level).toBe(2);
+  });
+});
+
+describe('102 枚灵妙签声明式映射', () => {
+  it('每枚签都映射到至少一条 Modifier', () => {
+    for (const sign of catalog.signs.signs) {
+      const mods = signToModifiers(sign);
+      expect(mods.length, `${sign.id} ${sign.name}`).toBeGreaterThan(0);
+      for (const mod of mods) expect(mod.signId).toBe(sign.id);
+    }
+  });
+});

@@ -1,0 +1,84 @@
+import { describe, expect, it } from 'vitest';
+import { catalog } from '../../data/catalog';
+import type { AggregateStats, RuntimeEnemy } from '../types';
+import { ReactionSystem } from './reactions';
+import { CombatSystem } from './combat';
+
+function emptyStats(): AggregateStats {
+  return {
+    revision: 1,
+    global: {
+      atkLevel: 0, masteryLevel: 0, attackSpeedMul: 1, rangeAdd: 0, atkMul: 1,
+      killPointsMul: 1, roundEndPoints: 0, startPointsAdd: 0, coreHpAdd: 0,
+      coreDamageReduce: 0, signCountAdd: 0, freeRerollsAdd: 0, rerollCostMul: 1,
+      qualityBonus: 0, guiAll: false, guiCostHalf: false, enemyHpMul: 1,
+      enemyDefAdd: 0, leakDamageAdd: 0, collectBonus: 0, amplifyBonus: 0,
+      skillCooldownMul: 1, skillRadiusAdd: 0,
+    },
+    towers: {}, reactions: {}, activeTriggers: [],
+  };
+}
+
+function enemy(aura?: string, shield?: string): RuntimeEnemy {
+  return {
+    id: 1, defId: 'hillichurl', name: '丘丘人', hp: 10000, maxHp: 10000,
+    speed: 40, radius: 11, shield: shield ? { element: shield, hp: 5000, maxHp: 5000 } : null,
+    points: 25, boss: false, pathIndex: 0, segT: 0, progress: 0, x: 100, y: 100,
+    auras: new Map(aura ? [[aura, 8]] : []), frozenTimer: 0, bindTimer: 0, slowFactor: 1,
+    physResistDown: 0, physResistTimer: 0, dotTimer: 0, dotInterval: 0.5, dotDps: 0,
+    dotElement: '', healTimer: 0, healRatio: 0, regenPerSec: 0, defAdd: 0,
+    markTimer: 0, markBonus: 0, defDownTimer: 0, defDown: 0,
+    coreDamageAdd: 0, shieldMul: 1, talents: [], alive: true, reachedCore: false,
+  };
+}
+
+describe('元素反应注册表', () => {
+  const reactions = new ReactionSystem(catalog);
+
+  it('水+火触发蒸发倍率，且签增幅生效', () => {
+    const stats = emptyStats();
+    stats.reactions.vaporize = { multiplierAdd: 0.5, ratioAdd: 0, bonusDamage: 0 };
+    const e = enemy('hydro');
+    const out = reactions.resolve(e, 'pyro', stats, 1000);
+    expect(out.reactionId).toBe('vaporize');
+    expect(out.multiplier).toBeCloseTo(2.5);
+    expect(e.auras.has('hydro')).toBe(false);
+  });
+
+  it('水+冰触发冻结控制', () => {
+    const e = enemy('hydro');
+    const out = reactions.resolve(e, 'cryo', emptyStats(), 1000);
+    expect(out.reactionId).toBe('freeze');
+    expect(e.frozenTimer).toBeGreaterThan(0);
+  });
+
+  it('冰+雷触发超导降低物理抗性', () => {
+    const e = enemy('cryo');
+    reactions.resolve(e, 'electro', emptyStats(), 1000);
+    expect(e.physResistDown).toBeCloseTo(0.4);
+  });
+
+  it('无匹配时附着新元素', () => {
+    const e = enemy();
+    reactions.resolve(e, 'pyro', emptyStats(), 1000);
+    expect(e.auras.get('pyro')).toBe(8);
+  });
+});
+
+describe('护盾克制', () => {
+  it('岩盾对克制元素（物理/火）受伤显著高于非克制元素（水）', () => {
+    const combat = new CombatSystem(catalog);
+    const weak = enemy(undefined, 'geo');
+    const strong = enemy(undefined, 'geo');
+    let kills = 0;
+    const ctx = {
+      enemies: [weak, strong], towers: [], projectiles: [], effects: [],
+      stats: emptyStats(), paths: [[[0, 5], [19, 5]]], cellPx: 40,
+      emit: () => {}, onKill: () => { kills++; }, onLeak: () => {}, nextId: (() => { let i = 1; return () => i++; })(),
+    };
+    combat.damage(strong, 1000, 'physical', ctx);
+    combat.damage(weak, 1000, 'hydro', ctx);
+    expect(strong.shield!.hp).toBeLessThan(weak.shield!.hp);
+    expect(kills).toBe(0);
+  });
+});
