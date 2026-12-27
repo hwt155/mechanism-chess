@@ -13,17 +13,19 @@ pnpm install        # 安装依赖（首次）
 pnpm dev            # 启动开发服务器 http://127.0.0.1:5173
 pnpm typecheck      # TypeScript 类型检查
 pnpm build          # 类型检查 + 生产构建
-pnpm test           # 单元测试与性能压测（Vitest，27 项）
+pnpm test           # 单元测试与性能压测（Vitest，45 项）
 pnpm test:e2e       # Edge 浏览器端到端冒烟测试（需先 pnpm dev）
 ```
 
 **提交约定**：所有 git 提交信息使用中文，提交前先征询用户确认，不得自行提交。
 
-**官方素材**：`public/assets/official/`（活动横幅、11 枚完整透明背景机关棋子、4 枚透明签类徽记、7 枚官方元素图标、102 枚按官方版式导出的灵签卡面，取自米哈游官网玩法说明页 `ys.mihoyo.com/main/news/detail/116852`）；`assets/official-reference/` 为官方长图考据参考；提取与导出脚本位于 `scripts/extract-official-sprites.mjs`、`scripts/generate-element-icons.mjs`、`scripts/generate-sign-cards.mjs`。UI 交互按《保卫萝卜》风格设计（明亮草地棋盘、圆润木牌 HUD、顶部金币/波次/等级居中、右上角暂停、点击空安置点弹出机关选择盘、点击已有棋子仅弹出铲除气泡、右下角大号「开始本轮」按钮），官方精灵与签卡面保持原样。版权归米哈游所有，仅限本地学习与非商业复刻。
+**官方素材**：`public/assets/official/sprites/` 复用 11 枚完整透明背景机关棋子、4 枚透明签类徽记与 7 枚官方元素图标（取自米哈游官网玩法说明页 `ys.mihoyo.com/main/news/detail/116852`）；`assets/official-reference/` 为官方长图考据参考；提取与导出脚本位于 `scripts/extract-official-sprites.mjs`、`scripts/generate-element-icons.mjs`。102 枚灵妙签以木牌卡片 + 透明图标 + 白/蓝/橙品级配色统一呈现（`styles/signs.css`），不再贴整卡 PNG。UI 交互按《保卫萝卜》风格设计（明亮草地棋盘、圆润木牌 HUD、顶部金币/波次/等级居中、右上角暂停、点击空安置点弹出机关选择盘、点击已有棋子仅弹出铲除气泡、右下角大号「开始本轮」按钮）。版权归米哈游所有，仅限本地学习与非商业复刻。
 
-**进入流程**：主标题页 → 关卡选择页（10 局 + 无限模式，含缩略地图/禁用元素/BOSS）→ 全屏对局页；对局内通过右上角暂停弹窗可查看对局信息、打开图鉴、设置（显示敌人血量与终点完整值）、调试面板或退出返回选关。
+**进入流程**：主标题页 → 关卡选择页（10 局 + 无限模式，含缩略地图/禁用元素/BOSS）→ 全屏对局页；对局内通过右上角暂停弹窗可查看对局信息与已选签木牌列表、打开图鉴、设置（显示敌人血量与终点完整值）、调试面板或退出返回选关。
 
-当前进度：**M1~M6 玩法核心 + 官方素材与保卫萝卜式 UI 已完成并通过 27 项单测 + Edge 端到端调试** —— 三段式界面、全屏草地棋盘、顶部金币/波次/等级居中与右上角暂停、靠左大图标技能组、选关页右上角无多余按钮、无下边栏、安置点选棋子与仅铲除交互、地图终点完整值血量、倍速 0.5/1/1.5/2/3、暂停弹窗整合图鉴/设置/调试、固定头滚动弹窗与遮罩点击关闭、右下角大号开始按钮、10 局与无限模式、11 完整透明棋子、7 元素图标、102 签卡面、10 种敌人原型与数值血量/护盾、7 元素反应专属表现、技能预览与生效半径一致、可拖动调试面板（含性能埋点）、选签后倒计时自动开波、弈棋术与存档、吸附建造、签作用对象标注均已可用；待 M7 接入剩余官方立绘/音效与 Tauri 桌面打包。
+下一轮迭代（v2.0 优化与新增功能）需求与落地方案已录入 `docs/09`；其中 **R4 索敌与集火锁定样式、R5 灵签经验与刷新规则、R6 木牌灵签与品级配色已实现**，R1/R2/R3 与攻击特效强化仍待实现。
+
+当前进度：**M1~M6 玩法核心 + 官方素材与保卫萝卜式 UI + v2.0 索敌集火/灵签经验/木牌品级已完成并通过 45 项单测** —— 三段式界面、全屏草地棋盘、顶部金币/波次/等级居中与右上角暂停、靠左大图标技能组、选关页右上角无多余按钮、无下边栏、安置点选棋子与仅铲除交互、地图终点完整值血量、倍速 0.5/1/1.5/2/3、暂停弹窗整合图鉴/设置/调试、固定头滚动弹窗与遮罩点击关闭、右下角大号开始按钮、10 局与无限模式、11 完整透明棋子、7 元素图标、102 签木牌卡片与三档品级色、左侧灵签经验条与满时自动弹出选签、免费+递增奇术点刷新、10 种敌人原型与数值血量/护盾、7 元素反应专属表现、血量最少索敌与点击集火双红圈、技能预览与生效半径一致、可拖动调试面板（含性能埋点）、选签后倒计时自动开波、弈棋术与存档、吸附建造、签作用对象标注均已可用；待 M7 接入剩余官方立绘/音效与 Tauri 桌面打包。
 
 ## 2. 知识库索引（按阅读顺序）
 
@@ -37,6 +39,7 @@ pnpm test:e2e       # Edge 浏览器端到端冒烟测试（需先 pnpm dev）
 | `docs/07-性能与跨端瓶颈评估.md` | WebGL/跨端瓶颈结论、升级阈值、WebGPU 与 3D 路径 | 优化与跨端决策 |
 | `docs/02-数值与数据表.md` | 复刻数值基准与「考据/复刻取值」标注 | 查数值出处 |
 | `docs/08-玩法操作与测试说明.md` | 操作指南、测试命令、Edge 调试修复记录与已知限制 | 运行、测试、回归 |
+| `docs/09-新版本优化与新增功能规格.md` | v2.0 已定稿规格：补齐 14 签、善利回点与风击退、无限模式随机地图/闭式强度补血曲线与模拟调平、攻击特效与集火锁定样式、灵签经验机制与奇术点刷新、灵签木牌与品级配色/透明图标复用 | 下一轮版本开发、验收 |
 
 > **唯一事实来源**：`data/catalog/*.json` 是引擎数据的唯一权威；`docs/` 文档用于解释与考据，冲突时以 `data/catalog/*.json` 为准。
 
@@ -73,13 +76,12 @@ jgqt/
 │   │   └── modifiers/           # Modifier 编译缓存（compiler.ts）
 │   ├── data/                    # schema.ts 类型 + catalog.ts 加载与校验
 │   ├── render/                  # PixiJS 表现层：PixiRenderer + boardPainter / enemyPainter / enemyShapes / reactionShapes / palette
-│   ├── ui/                      # DOM 覆盖层：app / modals / templates / debug / constants
+│   ├── ui/                      # DOM 覆盖层：app / modals / templates / signCard / debug / constants
 │   └── main.ts                  # 装配入口
-├── styles/                      # main.css 入口 + base/screens/modals 分层样式
+├── styles/                      # main.css 入口 + base/screens/modals/signs 分层样式
 ├── scripts/edge-smoke.mjs       # Edge 端到端冒烟测试
 ├── scripts/extract-official-sprites.mjs  # 官方长图 → 完整透明棋子/签类徽记
 ├── scripts/generate-element-icons.mjs    # 官方元素徽记风格 → 7 枚元素图标
-├── scripts/generate-sign-cards.mjs       # 官方版式 → 102 枚灵签卡面
 ├── src-tauri/                   # Tauri 桌面端配置（发布阶段加入）
 ├── assets/                      # 立绘、图集、音效（后期接入）
 ├── .workbuddy/skills/jgqt-dev/  # 项目级 AI 技能
@@ -94,9 +96,9 @@ jgqt/
 | `signs.json` | 102 | 勇 3 / 妙 17 / 诡 8 / 灵 74，含编号、品质、费用、解锁等级、效果原文 |
 | `towers.json` | 11 | 造价、伤害倍率、间隔、射程、弹道类型、解锁等级 |
 | `maps.json` | 5 图 + 10 局 | 网格 20×12、折线路径、机关基座、局次 BOSS 与镜像变体 |
-| `enemies.json` | 10 敌人 + 6 天赋 | HP、移速、护盾、天赋、护盾克制表 |
+| `enemies.json` | 10 敌人 + 6 天赋 | HP、移速、护盾、天赋、护盾克制表、击杀灵签经验 `signExp` |
 | `reactions.json` | 7 反应 | 元素表、附着时长、反应倍率/类型/签引用 |
-| `progression.json` | 10 级 | 弈棋术、挑战、商店、无限模式公式与软上限预留 |
+| `progression.json` | 10 级 | 弈棋术、挑战、商店、无限模式公式与软上限预留、`signXpCurve` 与 `rerollStep` 刷新规则 |
 
 ## 6. 扩展性约定
 

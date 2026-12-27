@@ -28,9 +28,10 @@ description: 机关棋谭·灵妙之局复刻项目的开发技能。在本项�
 3. **渲染无关核心**：`src/core/` 严禁 import `pixi.js` 或访问 DOM / Canvas；渲染逻辑只在 `src/render/`。这是未来 2D→3D 与 headless 单测的前提。
 4. **固定步长**：逻辑 60Hz，`onStep(dt)` 中不得按帧累加随机量；倍速通过每帧多步实现，不放大 dt。
 5. **性能前置**：灵签叠层走 Modifier 编译缓存（`AggregateStats`），射程查询走空间哈希，敌人/弹道/特效走对象池；不要在战斗帧遍历全量签表。
-6. **素材与 UI 风格约定**：按用户最新决定，使用从米哈游官网 / Wiki 获取的官方素材（现位于 `public/assets/official/`，来源 `https://ys.mihoyo.com/main/news/detail/116852`），UI 交互风格按《保卫萝卜》设计（明亮草地 + 圆润木牌 + 粗描边 3D 按钮，见 `styles/main.css`）；棋子与签类徽记必须是 `sprites/` 下的**完整透明背景 PNG**（由 `scripts/extract-official-sprites.mjs` 自动检测 66×66 / 66×96 米色方框并等比补方生成，禁止切半或拉伸）；元素技能/附着/护盾统一使用 `sprites/element-*.png`（`scripts/generate-element-icons.mjs`，参照官方流程图元素徽记）；102 枚签卡面位于 `signs/`（`scripts/generate-sign-cards.mjs`，图鉴须保持 180:250 比例）；版权归米哈游所有，仅限本地学习与非商业复刻，公开分发需自行评估授权。
+6. **素材与 UI 风格约定**：按用户最新决定，使用从米哈游官网 / Wiki 获取的官方素材（现位于 `public/assets/official/`，来源 `https://ys.mihoyo.com/main/news/detail/116852`），UI 交互风格按《保卫萝卜》设计（明亮草地 + 圆润木牌 + 粗描边 3D 按钮，见 `styles/main.css`）；棋子与签类徽记必须是 `sprites/` 下的**完整透明背景 PNG**（由 `scripts/extract-official-sprites.mjs` 自动检测 66×66 / 66×96 米色方框并等比补方生成，禁止切半或拉伸）；元素技能/附着/护盾统一使用 `sprites/element-*.png`（`scripts/generate-element-icons.mjs`，参照官方流程图元素徽记）；102 枚灵妙签统一由 `src/ui/signCard.ts` + `styles/signs.css` 渲染为木牌卡片，复用 `sprites/` 下 15 张透明图标：主图为机关/元素图标 108px；右下角副徽记为 4 枚签类透明徽记（`SUB_ICON_BY_TYPE`：灵→sign-ling、妙→sign-yong、勇→sign-miao、诡→sign-gui），底托统一 40px/34px/22px，图标以勇签 sign-miao 为基准（26/24/16px，sign-yong/sign-gui 竖长面具经 `data-sub-icon` 等比补偿 1.25 倍），三层深色 `drop-shadow` 轮廓阴影保留官方原色、禁用 brightness/contrast 过曝；**不显示签类/作用对象胶囊标签**，诡签以红色标题提示负面；以 `data-quality` 区分白/蓝/橙品级配色，浅底元信息文字统一用 `--q-meta-fg` 深色（避免白字看不清）；UI 名称经 `displaySignName()` 将核心解析用的「（组N）」替换为具体机关名，不再出现不明所以的组号；标题页不显示顶部「稻妻·棋戏」装饰与底部版权小字；不再贴整卡，`scripts/generate-sign-cards.mjs` 与 `public/assets/official/signs/` 已退场；版权归米哈游所有，仅限本地学习与非商业复刻，公开分发需自行评估授权。
 7. **界面流程**：主标题页 → 关卡选择页 → 全屏对局页三段式（`src/ui/app.ts` 的 `screen` 状态），不可直接跳过进入对局；对局页采用保卫萝卜式布局：**无下边栏**，顶部金币/波次/等级居中、右上角暂停、完整值血量由 `PixiRenderer.drawEndHp()` 绘于地图终点阵枢，右下角「开始本轮」大按钮；点击空安置点弹出 11 机关选择盘并吸附建造，点击已有棋子仅弹出铲除气泡（无旋转/改建，返还 80% 奇术点）；倍速循环 0.5/1/1.5/2/3；图鉴、设置（显示敌人血量与终点完整值）、调试均收进右上角暂停弹窗，调试面板可拖动可关闭且承载性能埋点；选签或跳过后以 `GameCore.autoStartTimer` 倒计时自动开波，波次结束须清空残留特效；对局页返回选关调用 `GameCore.returnToMenu()`。
 8. **技能与状态一致性**：技能选中预览与生效法阵必须共用 `GameCore.skillRadius()`；敌人按 10 种原型绘制，血条/护盾数值化，7 种元素反应各有独立造型与图标。
+9. **验证节奏**：单一功能开发阶段只跑单元测试 `pnpm test`（必要时配 `pnpm typecheck`），不跑 build 与 Edge 全量测试；全量验证（`pnpm typecheck` + `pnpm build` + `pnpm test` + `pnpm test:e2e`）留到提交前统一执行。
 
 ## 扩展操作流程
 
@@ -38,11 +39,19 @@ description: 机关棋谭·灵妙之局复刻项目的开发技能。在本项�
 
 ## 验收命令
 
-每次改动后执行：
+单一功能开发阶段只跑单元测试：
+
+```bash
+pnpm test
+```
+
+提交前再跑全量验证：
 
 ```bash
 pnpm typecheck
 pnpm build
+pnpm test
+pnpm dev            # 后台启动后执行 JQ_URL=http://127.0.0.1:5173/ pnpm test:e2e
 ```
 
 需要启动验证时运行 `pnpm dev`，确认 `catalog-status` 全部为 `ok`、无控制台报错。

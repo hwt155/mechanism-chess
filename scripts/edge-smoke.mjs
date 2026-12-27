@@ -73,6 +73,8 @@ try {
   assert(selectionState.titleSelect === 'none' && selectionState.text === '', '标题文字不可选中、拖动不产生蓝色高亮');
   assert(selectionState.inputSelect === 'text', '表单控件仍允许选中文本');
   assert(selectionState.dragBlocked, '非指定元素原生拖拽被阻止');
+  assert((await page.locator('#title-screen .title-ornament, #title-screen .title-footer').count()) === 0,
+    '标题页移除顶部「稻妻·棋戏」装饰与底部版权小字');
   await page.screenshot({ path: path.join(outDir, 'title.png') });
 
   console.log('2. 关卡选择：10 局棋阵 + 无限模式入口 + 缩略地图');
@@ -110,13 +112,17 @@ try {
     for (const id of ['hydro', 'pyro', 'cryo', 'electro', 'anemo', 'geo', 'physical']) {
       elements.push(await load(`/assets/official/sprites/element-${id}.png`));
     }
-    const sign = new Image(); sign.src = '/assets/official/signs/ling_63.png'; await sign.decode();
-    return { towers, elements, signW: sign.width };
+    const signBadges = [];
+    for (const t of ['ling', 'miao', 'yong', 'gui']) {
+      signBadges.push(await load(`/assets/official/sprites/sign-${t}.png`));
+    }
+    return { towers, elements, signBadges };
   });
   assert(assets.towers.every((t) => t.corner === 0 && t.count === 1 && t.minX > 0 && t.minY > 0 && t.maxX < t.w - 1 && t.maxY < t.h - 1),
     '11 枚透明棋子均完整居中、未切断且四角透明');
   assert(assets.elements.every((e) => e.corner === 0 && e.w === 128), '7 枚官方元素图标已生成并透明');
-  assert(assets.signW === 180, '灵签卡面图片已导出并加载（180px 宽）');
+  assert(assets.signBadges.every((s) => s.corner === 0 && s.w === 128 && s.h === 128 && s.minX > 0 && s.minY > 0 && s.maxX < s.w - 1 && s.maxY < s.h - 1),
+    '4 枚签类透明徽记完整居中、四边透明且 1:1 未切断');
   assert((await page.locator('#skill-bar .skill-icon').count()) === 4, '顶部栏展示 4 枚元素战技图标');
   assert((await page.locator('#skill-bar .skill-label').count()) === 4, '技能图标下方附带文字标签');
   assert((await page.locator('.game-dock').count()) === 0, '下边栏建造坞已移除');
@@ -232,6 +238,40 @@ try {
       y: rect.top + renderer.board.y + e.y * renderer.board.scale.y,
     };
   });
+  // 手动集火：点击敌人锁定、显示锁定环与状态标签，再点/点空地取消
+  await page.evaluate(() => {
+    const e = window.JQ.game.enemies[0];
+    window.__focusBackup = { hp: e.hp, maxHp: e.maxHp, frozenTimer: e.frozenTimer };
+    e.frozenTimer = 30;
+    e.hp = 99999;
+    e.maxHp = 99999;
+  });
+  await page.mouse.click(enemyPos.x, enemyPos.y);
+  const focusState = await page.evaluate(() => ({
+    id: window.JQ.game.focusEnemyId,
+    enemyId: window.JQ.game.enemies[0].id,
+    badge: !document.getElementById('focus-badge').classList.contains('hidden'),
+    lockShapes: window.JQ.renderer.focusLayer.children.length,
+  }));
+  assert(focusState.id === focusState.enemyId, '点击敌人设为集火目标');
+  assert(focusState.badge, '集火显示顶栏状态标签');
+  await page.waitForFunction(() => window.JQ.renderer.focusLayer.children.length > 0, { timeout: 3000 });
+  assert(await page.evaluate(() => window.JQ.renderer.focusLayer.children.length > 0),
+    '集火在棋盘上绘制靶心双红圈');
+  await page.screenshot({ path: path.join(outDir, 'focus-lock.png') });
+  await page.mouse.click(enemyPos.x, enemyPos.y);
+  assert((await page.evaluate(() => window.JQ.game.focusEnemyId)) === null,
+    '再次点击同一敌人取消集火');
+  await page.mouse.click(enemyPos.x, enemyPos.y);
+  const emptyPoint = await page.evaluate(() => window.JQ.renderer.worldToScreen(20, 20));
+  await page.mouse.click(emptyPoint.x, emptyPoint.y);
+  assert((await page.evaluate(() => window.JQ.game.focusEnemyId)) === null,
+    '点击空地自动取消集火');
+  await page.evaluate(() => {
+    const e = window.JQ.game.enemies[0];
+    if (e && window.__focusBackup) Object.assign(e, window.__focusBackup);
+  });
+
   await page.click('[data-skill="hydro"]');
   await page.mouse.move(enemyPos.x, enemyPos.y);
   await page.mouse.click(enemyPos.x, enemyPos.y);
@@ -278,7 +318,7 @@ try {
   assert(await page.evaluate(() => window.JQ.game.enemies.some((e) => !!e.shield && e.auras.size > 0)),
     '带盾敌人与元素附着状态可用于画面展示');
 
-  console.log('5. 抽签阶段：官方卡面、波次结束清理、倒计时自动开波');
+  console.log('5. 抽签阶段：木牌品级卡片、免费/递增刷新、波次结束清理与倒计时自动开波');
   await page.evaluate(() => {
     const g = window.JQ.game;
     let guard = 0;
@@ -289,11 +329,20 @@ try {
   assert(await page.evaluate(() => window.JQ.game.effects.length === 0),
     '波次结束后残留反应飘字与特效已清空');
   assert((await page.locator('#modal .choice-card').count()) >= 3, '抽签弹窗显示候选签');
-  assert((await page.locator('#modal .card-art').count()) >= 3, '每张候选签展示官方版式签卡面');
+  assert((await page.locator('#modal .sign-emblem').count()) >= 3, '每张候选签复用机关/元素透明主图');
+  assert((await page.locator('#modal .sign-sub-icon').count()) >= 3, '每张候选签复用签类透明副徽记');
+  const iconSizes = await page.evaluate(() => ({
+    main: document.querySelector('#modal .sign-emblem').getBoundingClientRect().width,
+    sub: document.querySelector('#modal .sign-sub-icon').getBoundingClientRect().width,
+  }));
+  assert(iconSizes.main >= 104, `灵签主图已放大至 108px（实测 ${iconSizes.main.toFixed(0)}px）`);
+  assert(iconSizes.sub >= 24 && iconSizes.sub <= 28, `副图标大小适中（实测 ${iconSizes.sub.toFixed(0)}px）`);
+  assert((await page.locator('#modal .choice-card[data-quality]').count()) >= 3, '候选签携带品级属性');
   assert((await page.locator('#modal .c-target-detail').count()) > 0, '签卡明确显示作用对象说明');
+  assert((await page.textContent('#modal-reroll')).includes('免费'), '每次弹窗首次刷新免费');
   await page.screenshot({ path: path.join(outDir, 'sign-modal.png') });
   await page.click('#modal-reroll');
-  assert((await page.textContent('#modal-reroll')).includes('免费'), '重抽消耗免费次数');
+  assert((await page.textContent('#modal-reroll')).includes('25 奇术点'), '免费刷新后按 25 奇术点递增计价');
   await page.click('#modal-skip');
   assert((await page.textContent('#phase-badge')) === '准备阶段', '跳过选签可进入准备阶段');
   assert(await page.isVisible('#countdown'), '页面上方显示下一波倒计时');
@@ -306,6 +355,25 @@ try {
   assert((await page.textContent('#phase-badge')) === '准备阶段', '选签后回到准备阶段');
   assert(await page.evaluate(() => window.JQ.game.autoStartTimer > 0), '选签后同样启动自动开波倒计时');
   assert((await page.evaluate(() => window.JQ.game.selectedSigns.length)) >= 1, '已选灵妙签计入状态');
+
+  console.log('5b. 灵签经验条：左侧木牌填充、满时自动弹出选签并恢复原阶段');
+  assert(await page.isVisible('#sign-xp-bar'), '对局页左侧显示灵签经验木牌竖条');
+  const xpGain = await page.evaluate(() => {
+    const g = window.JQ.game;
+    const before = g.signXp + g.pendingSignPicks;
+    g.debugAddSignXp(30);
+    return { before, after: g.signXp + g.pendingSignPicks };
+  });
+  await page.waitForTimeout(120);
+  assert(xpGain.after > xpGain.before, '击杀/调试获得灵签经验并填充左侧进度条');
+  await page.evaluate(() => window.JQ.game.debugAddSignXp(120));
+  await page.waitForTimeout(120);
+  assert((await page.textContent('#phase-badge')) === '选择灵妙签', '灵签经验满时直接弹出选签弹窗');
+  assert((await page.evaluate(() => window.JQ.game.signPickSource)) === 'xp', '经验选签来源标记为 xp');
+  assert(await page.isVisible('#modal'), '经验满自动打开的选签弹窗可见');
+  await page.screenshot({ path: path.join(outDir, 'sign-xp-ready.png') });
+  await page.click('#modal-skip');
+  assert((await page.textContent('#phase-badge')) === '准备阶段', '经验选签关闭后恢复原准备阶段');
 
   console.log('6. 从暂停打开调试面板：性能埋点、可拖动、可关闭与中文禁用元素');
   await page.click('#btn-pause');
@@ -323,6 +391,7 @@ try {
   const handle = await page.locator('#debug-drag').boundingBox();
   await page.mouse.move(handle.x + 40, handle.y + 10);
   await page.mouse.down();
+  await page.waitForTimeout(50); // 低帧率下等待 pointerdown 完成布局切换
   await page.mouse.move(handle.x - 160, handle.y - 90, { steps: 5 });
   await page.mouse.up();
   const after = await page.evaluate(() => document.getElementById('debug-panel').getBoundingClientRect().left);
@@ -343,21 +412,71 @@ try {
   await page.click('#pause-info');
   const bannedText = await page.textContent('#modal .info-block');
   assert(!/hydro|pyro|cryo|electro|anemo/.test(bannedText), '禁用元素显示中文而非英文 ID');
+  assert((await page.locator('#modal .picked-sign[data-quality]').count()) >= 1, '对局信息展示已选灵妙签木牌列表');
   await page.click('#modal-close');
 
-  console.log('7. 从暂停打开图鉴：比例与图标关闭、返回选关与无限模式');
+  console.log('7. 从暂停打开图鉴：木牌品级配色与透明图标、返回选关与无限模式');
   await page.click('#btn-pause');
   await page.click('#pause-codex');
   assert((await page.textContent('#modal h2')).includes('102'), '图鉴展示 102 枚灵妙签');
-  assert((await page.locator('#modal .codex-thumb').count()) === 102, '图鉴逐枚展示 102 张签卡面');
-  const ratio = await page.evaluate(() => {
-    const r = document.querySelector('#modal .codex-thumb').getBoundingClientRect();
-    return r.height / r.width;
+  assert((await page.locator('#modal .codex-item[data-quality]').count()) === 102, '图鉴逐枚使用木牌卡片与品级属性');
+  assert((await page.locator('#modal .codex-item .sign-emblem').count()) === 102, '图鉴 102 签复用放大的机关/元素透明主图');
+  assert((await page.locator('#modal .codex-item .sign-sub-icon').count()) === 102, '图鉴 102 签复用签类透明副徽记');
+  const subIcons = await page.evaluate(() => ({
+    gui: document.querySelector('#modal .codex-item[data-type="gui"] .sign-sub-icon')?.getAttribute('src'),
+    yong: document.querySelector('#modal .codex-item[data-type="yong"] .sign-sub-icon')?.getAttribute('src'),
+    miao: document.querySelector('#modal .codex-item[data-type="miao"] .sign-sub-icon')?.getAttribute('src'),
+    ling: document.querySelector('#modal .codex-item[data-type="ling"] .sign-sub-icon')?.getBoundingClientRect().width,
+    yongIcon: document.querySelector('#modal .codex-item[data-type="yong"] .sign-sub-icon')?.getBoundingClientRect().width,
+    guiIcon: document.querySelector('#modal .codex-item[data-type="gui"] .sign-sub-icon')?.getBoundingClientRect().width,
+    miaoIcon: document.querySelector('#modal .codex-item[data-type="miao"] .sign-sub-icon')?.getBoundingClientRect().width,
+    lingBadge: document.querySelector('#modal .codex-item[data-type="ling"] .sign-sub-badge')?.getBoundingClientRect().width,
+    guiBadge: document.querySelector('#modal .codex-item[data-type="gui"] .sign-sub-badge')?.getBoundingClientRect().width,
+  }));
+  assert(subIcons.gui?.endsWith('sign-gui.png'), '诡签副徽记使用官方白色笑脸面具 sign-gui.png');
+  assert(subIcons.yong?.endsWith('sign-miao.png'), '勇签副徽记使用官方 sign-miao.png');
+  assert(subIcons.miao?.endsWith('sign-yong.png'), '妙签副徽记使用官方 sign-yong.png');
+  assert(subIcons.ling === subIcons.yongIcon && subIcons.ling >= 22 && subIcons.ling <= 26,
+    `灵签/勇签基准副图标清晰（实测 ${subIcons.ling.toFixed(0)}px）`);
+  assert(subIcons.guiIcon === subIcons.miaoIcon && subIcons.guiIcon >= subIcons.ling * 1.2,
+    `妙签/诡签竖长徽记按勇签基准等比补偿（实测 ${subIcons.guiIcon.toFixed(0)}px）`);
+  assert(subIcons.lingBadge === subIcons.guiBadge, '灵签圆形底托与其他签一样大');
+  const subShadow = await page.evaluate(() =>
+    getComputedStyle(document.querySelector('#modal .codex-item .sign-sub-icon')).filter);
+  assert((subShadow.match(/drop-shadow/g) ?? []).length >= 3,
+    '副徽记带三层深色轮廓阴影，浅色图案在暖木底托上清晰可辨');
+  const cardText = await page.evaluate(() => {
+    const items = [...document.querySelectorAll('#modal .codex-item')];
+    const meta = {};
+    for (const q of ['白', '蓝', '橙']) {
+      const el = items.find((d) => d.dataset.quality === q);
+      meta[q] = getComputedStyle(el.querySelector('.codex-meta')).color;
+    }
+    return {
+      tags: document.querySelectorAll('#modal .sign-card .sc-tags, #modal .sign-card .tag').length,
+      groupText: items.filter((d) => /（组\d+）|本组灵签/.test(d.textContent)).length,
+      meta,
+    };
   });
-  assert(Math.abs(ratio - 250 / 180) < 0.08, `图鉴卡面保持 180:250 原比例（实测 ${ratio.toFixed(2)}）`);
+  assert(cardText.tags === 0, '灵签卡片不显示冗余签类/作用对象胶囊标签');
+  assert(cardText.groupText === 0, '灵签展示以具体机关名替代不明的「组N」编号');
+  assert(['白', '蓝', '橙'].every((q) => !/255,\s*255,\s*255/.test(cardText.meta[q])),
+    `品级元信息文字在浅底上均使用深色，避免白字看不清（${JSON.stringify(cardText.meta)}）`);
+  const qualityStyles = await page.evaluate(() => {
+    const out = {};
+    for (const q of ['白', '蓝', '橙']) {
+      const el = document.querySelector(`.codex-item[data-quality="${q}"]`);
+      const cs = getComputedStyle(el);
+      out[q] = { border: cs.borderTopColor, bg: cs.backgroundColor };
+    }
+    const r = document.querySelector('#modal .codex-item .sign-emblem').getBoundingClientRect();
+    return { out, ratio: r.height / r.width, width: r.width };
+  });
+  assert(Math.abs(qualityStyles.ratio - 1) < 0.02, `图鉴透明徽记保持 1:1（实测 ${qualityStyles.ratio.toFixed(2)}）`);
+  assert(qualityStyles.width >= 48, `图鉴徽记尺寸可读（宽 ${qualityStyles.width.toFixed(0)}px）`);
+  assert(new Set(Object.values(qualityStyles.out).map((v) => v.border + v.bg)).size === 3,
+    '白/蓝/橙三档品级边框与底色各不相同');
   assert((await page.textContent('#modal-close')).trim() === '✕', '弹窗右上角为图标关闭按钮');
-  const thumbWidth = await page.evaluate(() => document.querySelector('#modal .codex-thumb').getBoundingClientRect().width);
-  assert(thumbWidth >= 60, `图鉴卡面与文字已放大（卡面宽 ${thumbWidth.toFixed(0)}px）`);
   const headBefore = await page.evaluate(() => ({
     title: document.querySelector('#modal .modal-head h2').getBoundingClientRect().top,
     close: document.getElementById('modal-close').getBoundingClientRect().top,
