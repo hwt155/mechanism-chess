@@ -1,0 +1,29 @@
+# dependencies
+node_modules/
+.pnpm-store/
+
+# build output
+dist/
+dist-ssr/
+*.local
+
+# tauri desktop
+src-tauri/target/
+src-tauri/gen/
+
+# logs & caches
+*.log
+npm-debug.log*
+.vite/
+.cache/
+coverage/
+
+# editor / OS
+.vscode/*
+!.vscode/extensions.json
+.idea/
+.DS_Store
+Thumbs.db
+
+# workbuddy local logs (project skills are tracked)
+.workbuddy/memory/

@@ -1,0 +1,55 @@
+{
+  "meta": {
+    "name": "弈棋术成长、棋阵挑战、活动奖励与无限模式预留配置",
+    "version": "1.0",
+    "source": "官方公告 116847 / 116852 + 米游社百科 + TapTap 攻略"
+  },
+  "progression": [
+    { "lv": 1, "coreHp": 20, "startPoints": 3500, "signCount": 3, "freeRerolls": 3, "luck": "气运平平" },
+    { "lv": 2, "coreHp": 21, "startPoints": 3750, "signCount": 3, "freeRerolls": 3, "luck": "气运平平" },
+    { "lv": 3, "coreHp": 22, "startPoints": 4000, "signCount": 3, "freeRerolls": 4, "luck": "微感灵机" },
+    { "lv": 4, "coreHp": 23, "startPoints": 4250, "signCount": 3, "freeRerolls": 4, "luck": "微感灵机" },
+    { "lv": 5, "coreHp": 24, "startPoints": 4500, "signCount": 3, "freeRerolls": 4, "luck": "祥瑞如意" },
+    { "lv": 6, "coreHp": 25, "startPoints": 4750, "signCount": 4, "freeRerolls": 5, "luck": "祥瑞如意" },
+    { "lv": 7, "coreHp": 26, "startPoints": 5000, "signCount": 4, "freeRerolls": 5, "luck": "祥瑞如意" },
+    { "lv": 8, "coreHp": 27, "startPoints": 5000, "signCount": 4, "freeRerolls": 5, "luck": "贵禄连绵" },
+    { "lv": 9, "coreHp": 28, "startPoints": 5000, "signCount": 4, "freeRerolls": 5, "luck": "贵禄连绵" },
+    { "lv": 10, "coreHp": 30, "startPoints": 5000, "signCount": 4, "freeRerolls": 5, "luck": "贵禄连绵" }
+  ],
+  "expPerLevel": 1000,
+  "totalExp": 8000,
+  "rerollCost": 50,
+  "challenges": [
+    { "id": "clear", "desc": "成功完成一局棋阵", "exp": 150 },
+    { "id": "loss15", "desc": "成功完成且完整值损失≤15", "exp": 60 },
+    { "id": "loss10", "desc": "成功完成且完整值损失≤10", "exp": 60 },
+    { "id": "loss5", "desc": "成功完成且完整值损失≤5", "exp": 60 },
+    { "id": "round2", "desc": "至少通过2轮", "exp": 60 },
+    { "id": "round3", "desc": "至少通过3轮", "exp": 60 },
+    { "id": "round4", "desc": "至少通过4轮", "exp": 60 },
+    { "id": "gui5", "desc": "成功完成且选择5次诡签", "exp": 60 },
+    { "id": "yong5", "desc": "成功完成且选择5次勇签", "exp": 60 },
+    { "id": "points18888", "desc": "一局累计获取18888奇术点", "exp": 60 },
+    { "id": "noGuiLu", "desc": "成功完成且不获取任何贵禄签", "exp": 60 }
+  ],
+  "shop": [
+    { "item": "原石", "price": 60, "limit": 7 },
+    { "item": "浮世的指引", "price": 15, "limit": 10 },
+    { "item": "风雅的指引", "price": 15, "limit": 10 },
+    { "item": "天光的指引", "price": 15, "limit": 10 },
+    { "item": "大英雄的经验", "price": 8, "limit": 20 },
+    { "item": "摩拉×10000", "price": 8, "limit": 20 }
+  ],
+  "endlessMode预留": {
+    "enabled": false,
+    "waveFormula": "hp = baseHp * pow(growth, wave) * (1 + 0.02 * wave^1.35)",
+    "softCaps": {
+      "towerAtkLevel": { "diminishAfter": 20, "diminishFactor": 0.85 },
+      "signStacks": { "diminishAfter": 10, "diminishFactor": 0.80 },
+      "maxEntities": { "enemies": 200, "projectiles": 400, "effects": 600 },
+      "maxTowers": 14
+    },
+    "scoreFormula": "wavesCleared * 100 + kills * 2 + coreHpRemaining * 50",
+    "notes": "无限模式数值曲线与软上限全部配置化，逻辑层以固定步长运行，避免无限叠加导致性能崩溃。"
+  }
+}

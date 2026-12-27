@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>机关棋谭·灵妙之局 | 玩法复刻</title>
+    <link rel="stylesheet" href="/styles/main.css" />
+  </head>
+  <body>
+    <div id="app">
+      <header class="topbar">
+        <div class="brand">机关棋谭 · 灵妙之局 <span class="badge">M1 脚手架</span></div>
+        <div id="renderer-badge" class="badge muted">渲染后端：初始化中</div>
+      </header>
+      <main class="workspace">
+        <section class="board-panel">
+          <div id="canvas-host" class="canvas-host"></div>
+        </section>
+        <aside class="side-panel">
+          <h2>数据目录加载状态</h2>
+          <div id="catalog-status" class="status-list">加载中…</div>
+          <h2>性能埋点</h2>
+          <div id="perf-panel" class="perf-list">等待首帧…</div>
+          <p class="note">M1 目标：空棋盘渲染 + 全量目录数据校验通过。玩法逻辑将在 M2 起接入。</p>
+        </aside>
+      </main>
+    </div>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

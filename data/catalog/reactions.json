@@ -1,0 +1,19 @@
+{
+  "meta": {
+    "name": "元素反应注册表（可扩展）",
+    "version": "1.0",
+    "source": "原作机关元素机制 + 玩家攻略",
+    "extensionGuide": "新增元素或反应只需在 elements 与 reactions 中追加条目，并在引擎反应解析器中注册对应 handler；签效果通过 reactionId 引用，无需改签数据。"
+  },
+  "elements": ["pyro", "hydro", "cryo", "electro", "anemo", "physical", "dendro", "geo"],
+  "auraDuration": 8.0,
+  "reactions": [
+    { "id": "vaporize", "name": "蒸发", "pair": ["hydro", "pyro"], "multiplier": 2.0, "type": "amplify", "signRef": ["ling_29"] },
+    { "id": "melt", "name": "融化", "pair": ["cryo", "pyro"], "multiplier": 2.0, "type": "amplify", "signRef": ["ling_34"] },
+    { "id": "overload", "name": "超载", "pair": ["pyro", "electro"], "ratio": 1.0, "type": "transformative", "splash": 70, "signRef": ["ling_47"] },
+    { "id": "electroCharged", "name": "感电", "pair": ["hydro", "electro"], "ratio": 0.30, "duration": 4.0, "tick": 0.5, "type": "dot", "signRef": ["ling_47"] },
+    { "id": "superconduct", "name": "超导", "pair": ["cryo", "electro"], "physResistDown": 0.40, "duration": 12.0, "type": "debuff", "signRef": ["ling_50"] },
+    { "id": "freeze", "name": "冻结", "pair": ["hydro", "cryo"], "duration": 2.0, "type": "control" },
+    { "id": "swirl", "name": "扩散", "pair": ["anemo", "hydro|pyro|cryo|electro"], "ratio": 0.30, "splash": 80, "type": "spread" }
+  ]
+}
