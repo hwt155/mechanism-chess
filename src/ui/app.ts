@@ -141,7 +141,6 @@ export class AppUI implements ModalHost, DebugHost {
       if (this.modal === 'codex') this.closeModal();
       else this.modals.openCodex(false);
     });
-    $('btn-title-debug').addEventListener('click', () => this.setDebugOpen(!this.debugOpen));
     $('btn-debug-close').addEventListener('click', () => this.setDebugOpen(false));
 
     $('btn-round').addEventListener('click', () => this.game.startRound());

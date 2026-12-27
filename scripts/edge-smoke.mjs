@@ -46,6 +46,7 @@ try {
     '关卡选择与对局页初始隐藏');
   assert((await page.textContent('.title-main')).includes('机关棋谭'), '标题包含「机关棋谭·灵妙之局」');
   assert((await page.locator('#btn-title-endless svg path').count()) >= 4, '无限模式按钮使用循环箭头图标');
+  assert((await page.locator('#btn-title-debug').count()) === 0, '标题页右上角已移除调试按钮');
   const backend = await page.evaluate(() => window.JQ.renderer.getBackend());
   assert(backend && backend !== 'unknown', `Pixi 后端已就绪：${backend}`);
   const titleBox = await page.locator('.title-main').boundingBox();
