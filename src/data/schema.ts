@@ -4,8 +4,9 @@ export type SignType = 'yong' | 'miao' | 'gui' | 'ling';
 export type SignQuality = '白' | '蓝' | '橙';
 export type SignTarget =
   | 'all' | 'core' | 'sign' | 'economy' | 'draw'
-  | 'attackTower' | 'elementTower' | 'amplify'
-  | 'water' | 'fire' | 'ice' | 'wind' | 'thunder' | 'bow';
+  | 'attackTower' | 'elementTower' | 'amplify' | 'reaction'
+  | 'water' | 'fire' | 'ice' | 'wind' | 'thunder' | 'bow'
+  | 'collect' | 'bind' | 'repel' | 'mine';
 
 export interface CatalogMeta {
   name: string;
@@ -14,8 +15,10 @@ export interface CatalogMeta {
   total?: number;
   counts?: Record<string, number>;
   qualityMap?: Record<string, string>;
+  groupTowers?: Record<string, string>;
   notes?: string[];
   baseAttack?: number;
+  combatDamageScale?: number;
   grid?: { cols: number; rows: number; cellPx: number };
   extensionGuide?: string;
 }
