@@ -1,10 +1,9 @@
 import type { Catalog } from '../data/schema';
 import type { GameCore } from '../core/game';
 import type { SignChoice } from '../core/types';
-import {
-  QUALITY_LABEL, SIGN_TYPE_LABEL, formatBannedElements, resolveSignTarget,
-} from '../core/systems/labels';
-import { CLOSE_ICON, signCard, signIcon, towerIcon } from './constants';
+import { formatBannedElements } from '../core/systems/labels';
+import { CLOSE_ICON, towerIcon } from './constants';
+import { signCardHtml } from './signCard';
 
 /** 用官方地图路径数据绘制选关卡片缩略图。 */
 export function miniMapSvg(catalog: Catalog, mapId: string, mirror: boolean): string {
@@ -80,6 +79,8 @@ export function infoRowsHtml(game: GameCore): string {
     <div class="row"><span>机关 / 上限</span><span>${g.towers.length} / ${g.catalog.progression['endlessMode预留'].softCaps.maxTowers}</span></div>
     <div class="row"><span>击杀 / 损失</span><span>${g.stats.kills} / ${g.stats.coreLoss}</span></div>
     <div class="row"><span>已选灵妙签</span><span>${g.selectedSigns.length} 枚</span></div>
+    ${g.selectedSigns.length > 0 ? `<div class="picked-signs">${g.selectedSigns.map((s) =>
+      signCardHtml(s, g.catalog, { mode: 'picked' })).join('')}</div>` : ''}
   </div>`;
 }
 
@@ -98,36 +99,24 @@ export function buildPopoverHtml(game: GameCore): string {
     }).join('')}</div>`;
 }
 
-/** 单张候选灵签卡片 HTML（含官方卡面、作用对象与诡签说明）。 */
-function choiceCardHtml(c: SignChoice, i: number, game: GameCore): string {
-  const target = resolveSignTarget(c.sign, game.catalog);
-  return `<div class="choice-card ${c.sign.quality}" data-pick="${i}">
-    <img class="card-art" src="${signCard(c.sign.id)}" alt="${c.sign.name}" />
-    <div class="c-tags">
-      <span class="tag"><img src="${signIcon(c.sign.type)}" alt="" />${SIGN_TYPE_LABEL[c.sign.type]}</span>
-      <span class="tag ${c.sign.quality}">${QUALITY_LABEL[c.sign.quality]}</span>
-      <span class="tag target">${target.label}</span>
-    </div>
-    <div class="c-name">${c.sign.name}</div>
-    <div class="c-effect">${c.sign.effect}</div>
-    <div class="c-target-detail">作用：${target.detail}</div>
-    <div class="c-cost">消耗 ${c.cost} 奇术点</div>
-    ${c.gui ? `<div class="c-gui">附带 ${c.gui.name}：${c.gui.effect}（费用已减半）</div>` : ''}
-  </div>`;
-}
-
-/** 抽签弹窗 HTML。 */
+/** 抽签弹窗 HTML（波次固定选签与灵签经验选签共用，刷新规则按新规格）。 */
 export function signModalHtml(game: GameCore): string {
-  const choices = game.signChoices;
-  const phaseText = game.endless ? `无限模式 · 第 ${game.wave} 波` : `第 ${game.round} / ${game.totalRounds} 轮`;
+  const choices: SignChoice[] = game.signChoices;
+  const fromXp = game.signPickSource === 'xp';
+  const phaseText = fromXp ? '灵签经验选签'
+    : game.endless ? `无限模式 · 第 ${game.wave} 波` : `第 ${game.round} / ${game.totalRounds} 轮`;
+  const refreshPrice = game.freeRerolls > 0 ? '免费' : `${game.rerollCost} 奇术点`;
+  const cantAfford = game.freeRerolls === 0 && game.points < game.rerollCost;
   return `<div class="modal-box">
     <div class="modal-head"><h2>抽取灵妙签</h2>${CLOSE_ICON}</div>
     <div class="modal-scroll">
-      <div class="sub">${phaseText} · 禁用元素：${formatBannedElements(game.bannedElements)} · 免费重抽 ${game.freeRerolls} 次（付费 ${game.rerollCost} 点）</div>
-      <div class="choice-grid">${choices.map((c, i) => choiceCardHtml(c, i, game)).join('')}</div>
+      <div class="sub">${phaseText} · 禁用元素：${formatBannedElements(game.bannedElements)} · 每次选签 1 次免费刷新，之后每次 +${game.catalog.progression.rerollStep} 奇术点（当前刷新：${refreshPrice}）</div>
+      <div class="choice-grid">${choices.map((c, i) => signCardHtml(c.sign, game.catalog, {
+    mode: 'choice', index: i, cost: c.cost, gui: c.gui, free: game.freeSignPending > 0,
+  })).join('')}</div>
       <div class="modal-actions">
-        <button class="btn" id="modal-reroll">重抽（${game.freeRerolls > 0 ? '免费' : game.rerollCost + ' 点'}）</button>
-        <button class="btn" id="modal-skip">跳过选签（${game.autoStartTimer || 3}s 后自动开波）</button>
+        <button class="btn" id="modal-reroll" ${cantAfford ? 'disabled title="奇术点不足"' : ''}>刷新（${refreshPrice}）</button>
+        <button class="btn" id="modal-skip">${fromXp ? '跳过选签（不领取）' : `跳过选签（${game.autoStartTimer || 3}s 后自动开波）`}</button>
       </div>
     </div>
   </div>`;
@@ -157,18 +146,8 @@ export function resultModalHtml(game: GameCore): string {
   </div>`;
 }
 
-/** 灵妙签图鉴条目 HTML。 */
+/** 灵妙签图鉴条目 HTML（木牌卡片 + 透明图标 + 品级配色）。 */
 export function codexItemsHtml(game: GameCore, debugOpen: boolean): string {
-  return game.catalog.signs.signs.map((s) => {
-    const target = resolveSignTarget(s, game.catalog);
-    return `<div class="codex-item ${s.quality}">
-      <img class="codex-thumb" src="${signCard(s.id)}" alt="" />
-      <div class="codex-body">
-        <div class="codex-head"><b>${s.name}</b> <span class="muted">[${QUALITY_LABEL[s.quality]} · ${s.cost}点]</span></div>
-        <div class="codex-target">作用：${target.label}</div>
-        <div>${s.effect}</div>
-        ${debugOpen ? `<button class="btn mini" data-grant="${s.id}">选取</button>` : ''}
-      </div>
-    </div>`;
-  }).join('');
+  return game.catalog.signs.signs.map((s) =>
+    signCardHtml(s, game.catalog, { mode: 'codex', debugGrant: debugOpen })).join('');
 }

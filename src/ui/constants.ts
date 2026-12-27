@@ -1,4 +1,4 @@
-/** 官方透明精灵与按官方版式导出的 102 枚灵签卡面路径。 */
+/** 官方透明精灵路径（11 机关棋子 + 4 签类徽记 + 7 元素图标）。 */
 const TOWER_ICON: Record<string, string> = {
   water: '01', fire: '02', thunder: '03', wind: '04', ice: '05', bow: '06',
   collect: '07', bind: '08', repel: '09', mine: '10', amplify: '11',
@@ -6,7 +6,6 @@ const TOWER_ICON: Record<string, string> = {
 
 export const towerIcon = (id: string) => `/assets/official/sprites/tower-${TOWER_ICON[id] ?? '01'}.png`;
 export const signIcon = (type: string) => `/assets/official/sprites/sign-${type}.png`;
-export const signCard = (id: string) => `/assets/official/signs/${id}.png`;
 export const elementIcon = (id: string) => `/assets/official/sprites/element-${id}.png`;
 
 export const CLOSE_ICON = '<button class="modal-close" id="modal-close" aria-label="关闭" title="关闭">✕</button>';
