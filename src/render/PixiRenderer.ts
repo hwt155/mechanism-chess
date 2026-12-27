@@ -1,126 +1,381 @@
-import { Application, Container, Graphics, Text } from 'pixi.js';
-import type { MapsCatalog } from '../data/schema';
+import { Application, Assets, Container, Graphics, Sprite, Text, Texture } from 'pixi.js';
+import type { Catalog } from '../data/schema';
+import type { AggregateStats, GameSnapshot, RuntimeEnemy, RuntimeTower } from '../core/types';
+import { computeTowerRange } from '../core/systems/combat';
+import { SKILL_RADIUS } from '../core/game';
+import { BoardPainter, type RenderContext, type TextOptions } from './boardPainter';
+import { drawEnemy } from './enemyPainter';
+import { drawReactionShape } from './reactionShapes';
+import { emptyCompilerStats, resolveSignTower } from './towerHelpers';
+import {
+  ELEMENT_COLOR, ELEMENT_ICON_ID,
+  REACTION_COLOR, REACTION_ELEMENT_ICON, TOWER_ICON,
+} from './palette';
 
-/** 表现层适配器：仅依赖 data/catalog 与 IRenderer 契约，核心逻辑不反向依赖。 */
-export class PixiRenderer {
+/** PixiJS 8 表现层：实体视图复用池，保持战斗帧低分配。 */
+export class PixiRenderer implements RenderContext {
   private app = new Application();
   private board = new Container();
-  private bgLayer = new Container();
-  private pathLayer = new Container();
-  private padLayer = new Container();
-  private markerLayer = new Container();
+  readonly staticLayer = new Container();
+  readonly dynamicBoardLayer = new Container();
+  private towerLayer = new Container();
+  readonly enemyLayer = new Container();
+  private fxLayer = new Container();
+  readonly overlayLayer = new Container();
   private backend = 'unknown';
   private lastRenderMs = 0;
+  private towerViews = new Map<number, Graphics>();
+  private enemyViews = new Map<number, Graphics>();
+  private pool: Graphics[] = [];
+  private spritePool: Sprite[] = [];
+  private textPool: Text[] = [];
+  private towerTextures = new Map<string, Texture>();
+  private elementTextures = new Map<string, Texture>();
+  private readonly boardPainter: BoardPainter;
+  private hover: { x: number; y: number; defId?: string; skill?: string; snapped?: boolean; pad?: boolean } | null = null;
+  private selectedTowerId: number | null = null;
+  elapsed = 0;
+  private cachedStats: AggregateStats | null = null;
+  showHp = true;
+  showEndHp = true;
+  private safeTop = 0;
+  private safeBottom = 0;
 
   constructor(
     private readonly host: HTMLElement,
-    private readonly maps: MapsCatalog,
-  ) {}
+    readonly catalog: Catalog,
+  ) {
+    this.boardPainter = new BoardPainter(this);
+  }
 
+  /** 初始化 Pixi 应用、加载官方精灵/元素图标并挂载画布。 */
   async init(): Promise<void> {
     await this.app.init({
       preference: 'webgl',
-      resizeTo: this.host,
-      background: 0x151a28,
+      width: Math.max(800, this.host.clientWidth),
+      height: Math.max(600, this.host.clientHeight),
+      background: 0x9fd969,
       antialias: true,
       autoStart: false,
       resolution: Math.min(window.devicePixelRatio || 1, 2),
       autoDensity: true,
     });
+    await Promise.all([
+      ...Object.entries(TOWER_ICON).map(async ([id, no]) => {
+        try { this.towerTextures.set(id, await Assets.load(`/assets/official/sprites/tower-${no}.png`)); } catch { /* 回退矢量光圈 */ }
+      }),
+      ...Object.values(ELEMENT_ICON_ID).map(async (id) => {
+        try { this.elementTextures.set(id, await Assets.load(`/assets/official/sprites/element-${id}.png`)); } catch { /* 回退文字 */ }
+      }),
+    ]);
     this.host.appendChild(this.app.canvas);
     this.backend = String(this.app.renderer.type);
-
-    this.board.addChild(this.bgLayer, this.pathLayer, this.padLayer, this.markerLayer);
+    this.board.addChild(
+      this.staticLayer, this.dynamicBoardLayer, this.towerLayer,
+      this.enemyLayer, this.fxLayer, this.overlayLayer,
+    );
     this.app.stage.addChild(this.board);
-    this.drawStage(this.maps.stages[0].map);
-
     window.addEventListener('resize', this.fit);
     this.fit();
   }
 
-  getBackend(): string {
-    return this.backend;
+  getBackend(): string { return this.backend; }
+  getLastRenderMs(): number { return this.lastRenderMs; }
+  resize(): void { this.fit(); }
+  setShowHp(v: boolean): void { this.showHp = v; }
+  setShowEndHp(v: boolean): void { this.showEndHp = v; }
+
+  /** 预留顶部状态栏安全区，避免 HUD 遮挡棋盘安置点。 */
+  setSafeInsets(top: number, bottom: number): void {
+    this.safeTop = top;
+    this.safeBottom = bottom;
+    this.fit();
   }
 
-  getLastRenderMs(): number {
-    return this.lastRenderMs;
+  /** 设置当前悬停状态（安置点/建造预览/技能预览）。 */
+  setHover(v: { x: number; y: number; defId?: string; skill?: string; snapped?: boolean; pad?: boolean } | null): void {
+    this.hover = v;
   }
 
-  renderFrame(): number {
-    const t0 = performance.now();
-    this.app.renderer.render(this.app.stage);
-    this.lastRenderMs = performance.now() - t0;
-    return this.lastRenderMs;
+  /** 高亮指定棋子并显示其射程圈。 */
+  setSelectedTower(id: number | null): void { this.selectedTowerId = id; }
+
+  /** 视口像素坐标 → 棋盘世界坐标。 */
+  screenToWorld(clientX: number, clientY: number): { x: number; y: number } {
+    const rect = this.app.canvas.getBoundingClientRect();
+    return {
+      x: (clientX - rect.left - this.board.x) / this.board.scale.x,
+      y: (clientY - rect.top - this.board.y) / this.board.scale.y,
+    };
+  }
+
+  /** 棋盘世界坐标 → 视口像素坐标，用于把机关操作气泡锚定在机关上方。 */
+  worldToScreen(x: number, y: number): { x: number; y: number } {
+    const rect = this.app.canvas.getBoundingClientRect();
+    return {
+      x: rect.left + this.board.x + x * this.board.scale.x,
+      y: rect.top + this.board.y + y * this.board.scale.y,
+    };
   }
 
   private fit = (): void => {
-    const { cols, rows, cellPx } = this.maps.meta.grid!;
+    const hostW = this.host.clientWidth;
+    const hostH = this.host.clientHeight;
+    if (!hostW || !hostH) return;
+    if (this.app.renderer) this.app.renderer.resize(hostW, hostH);
+    const { cols, rows, cellPx } = this.catalog.maps.meta.grid!;
     const w = cols * cellPx;
     const h = rows * cellPx;
-    const sx = this.host.clientWidth / w;
-    const sy = this.host.clientHeight / h;
-    const scale = Math.min(sx, sy, 1.2);
+    const availH = Math.max(200, hostH - this.safeTop - this.safeBottom);
+    // 全屏对局页：棋盘铺满安全区，不再设置 1.45 上限
+    const scale = Math.min(hostW / w, availH / h, 2.2);
     this.board.scale.set(scale);
-    this.board.x = (this.host.clientWidth - w * scale) / 2;
-    this.board.y = (this.host.clientHeight - h * scale) / 2;
+    this.board.x = (hostW - w * scale) / 2;
+    this.board.y = this.safeTop + (availH - h * scale) / 2;
   };
 
-  private drawStage(mapId: string): void {
-    const map = this.maps.maps.find((m) => m.id === mapId);
-    if (!map) throw new Error(`地图不存在：${mapId}`);
-    const { cols, rows, cellPx } = this.maps.meta.grid!;
+  /** 从对象池取出并清空一个 Graphics。 */
+  acquire(): Graphics {
+    const g = this.pool.pop() ?? new Graphics();
+    g.clear();
+    return g;
+  }
 
-    const bg = new Graphics();
-    bg.rect(0, 0, cols * cellPx, rows * cellPx).fill(0x1b2234);
-    for (let c = 0; c <= cols; c++) {
-      bg.moveTo(c * cellPx, 0).lineTo(c * cellPx, rows * cellPx).stroke({ width: 1, color: 0x28324a, alpha: 0.7 });
-    }
-    for (let r = 0; r <= rows; r++) {
-      bg.moveTo(0, r * cellPx).lineTo(cols * cellPx, r * cellPx).stroke({ width: 1, color: 0x28324a, alpha: 0.7 });
-    }
-    this.bgLayer.addChild(bg);
+  /** 从对象池取出一个 Text 并按样式重置。 */
+  text(str: string, x: number, y: number, opts: TextOptions = {}): void {
+    const t = this.textPool.pop() ?? new Text();
+    t.text = str;
+    t.style = {
+      fontSize: opts.size ?? 10,
+      fill: opts.fill ?? 0xffffff,
+      fontFamily: 'sans-serif',
+      fontWeight: 'bold',
+      stroke: opts.stroke !== undefined ? { color: opts.stroke, width: opts.strokeWidth ?? 2 } : undefined,
+      dropShadow: opts.shadow !== undefined
+        ? { color: opts.shadow, blur: 6, distance: 0, alpha: 0.9 } : undefined,
+    };
+    t.anchor.set(0.5);
+    t.position.set(x, y);
+    t.alpha = opts.alpha ?? 1;
+    (opts.layer ?? this.fxLayer).addChild(t);
+  }
 
-    const path = new Graphics();
-    for (const line of map.paths) {
-      const pts = line.map(([c, r]) => [c * cellPx + cellPx / 2, r * cellPx + cellPx / 2] as const);
-      path.moveTo(pts[0][0], pts[0][1]);
-      for (let i = 1; i < pts.length; i++) path.lineTo(pts[i][0], pts[i][1]);
-      path.stroke({ width: 30, color: 0x3a4668, alpha: 0.55, cap: 'round', join: 'round' });
-      path.moveTo(pts[0][0], pts[0][1]);
-      for (let i = 1; i < pts.length; i++) path.lineTo(pts[i][0], pts[i][1]);
-      path.stroke({ width: 3, color: 0x7aa2f7, alpha: 0.55, cap: 'round', join: 'round' });
-    }
-    this.pathLayer.addChild(path);
+  /** 获取已加载的官方元素图标纹理。 */
+  elementTexture(id: string): Texture | undefined { return this.elementTextures.get(id); }
 
-    const pads = new Graphics();
-    for (const [c, r] of map.pads) {
-      const x = c * cellPx + cellPx / 2;
-      const y = r * cellPx + cellPx / 2;
-      pads.circle(x, y, 12).fill(0x2a3550).stroke({ width: 1.5, color: 0x6b82b8 });
-      pads.circle(x, y, 4).fill(0x8fa9e8);
-    }
-    this.padLayer.addChild(pads);
+  /** 从对象池取出一个官方精灵图标。 */
+  sprite(tex: Texture | undefined, x: number, y: number, size: number, alpha = 1, layer: Container = this.fxLayer): void {
+    if (!tex) return;
+    const s = this.spritePool.pop() ?? new Sprite();
+    s.texture = tex;
+    s.anchor.set(0.5);
+    s.width = size;
+    s.height = size;
+    s.position.set(x, y);
+    s.alpha = alpha;
+    layer.addChild(s);
+  }
 
-    for (const line of map.paths) {
-      const start = line[0];
-      const end = line[line.length - 1];
-      const sx = start[0] * cellPx + cellPx / 2;
-      const sy = start[1] * cellPx + cellPx / 2;
-      const ex = end[0] * cellPx + cellPx / 2;
-      const ey = end[1] * cellPx + cellPx / 2;
-      const entrance = new Graphics();
-      entrance.circle(sx, sy, 14).fill(0x9d6cf0).stroke({ width: 2, color: 0xd4b6ff });
-      this.markerLayer.addChild(entrance);
-      const core = new Graphics();
-      core.rect(ex - 14, ey - 14, 28, 28).fill(0x3b82f6).stroke({ width: 2, color: 0xa8d4ff });
-      this.markerLayer.addChild(core);
+  /** 回收一层的所有显示对象，避免战斗帧频繁创建销毁。 */
+  releaseAll(layer: Container, map?: Map<number, Graphics>): void {
+    for (const child of layer.removeChildren()) {
+      if (child instanceof Graphics && this.pool.length < 1800) this.pool.push(child);
+      else if (child instanceof Sprite && this.spritePool.length < 240) this.spritePool.push(child);
+      else if (child instanceof Text && this.textPool.length < 240) this.textPool.push(child);
+      else child.destroy();
+    }
+    map?.clear();
+  }
+
+  /** 渲染一帧：静态棋盘 + 出入口 + 实体 + 特效 + 覆盖层。 */
+  render(snap: GameSnapshot, stats?: AggregateStats, dt = 1 / 60): void {
+    this.elapsed += dt;
+    if (stats) this.cachedStats = stats;
+    this.boardPainter.syncStage(snap.stage, snap.endless);
+    this.boardPainter.drawPortals(snap);
+    this.releaseAll(this.towerLayer, this.towerViews);
+    this.releaseAll(this.enemyLayer, this.enemyViews);
+    this.releaseAll(this.fxLayer);
+    this.releaseAll(this.overlayLayer);
+
+    for (const t of snap.towers) this.drawTower(t, snap);
+    for (const e of snap.enemies) this.drawEnemy(e);
+    for (const p of snap.projectiles) this.drawProjectile(p);
+    for (const fx of snap.effects) this.drawEffect(fx);
+    this.drawOverlay(snap);
+
+    const t0 = performance.now();
+    this.app.renderer.render(this.app.stage);
+    this.lastRenderMs = performance.now() - t0;
+  }
+
+  private drawTower(t: RuntimeTower, snap: GameSnapshot): void {
+    const def = this.catalog.towers.towers.find((d) => d.id === t.defId);
+    if (!def) return;
+    const color = ELEMENT_COLOR[def.element] ?? 0x8fa9e8;
+    const g = this.acquire();
+    g.circle(t.x, t.y + 2, 19).fill({ color: 0x4b8a2c, alpha: 0.22 });
+    g.circle(t.x, t.y, 18).fill(0xfff6dc).stroke({ width: 2.6, color: 0x8c5a2b });
+    g.circle(t.x, t.y, 14).stroke({ width: 1.2, color, alpha: 0.65 });
+    if (def.rotatable) {
+      g.moveTo(t.x + Math.cos(t.rotation) * 13, t.y + Math.sin(t.rotation) * 13)
+        .lineTo(t.x + Math.cos(t.rotation) * 24, t.y + Math.sin(t.rotation) * 24)
+        .stroke({ width: 2.5, color: 0xf2d06b, alpha: 0.95 });
+    }
+    this.towerLayer.addChild(g);
+    this.sprite(this.towerTextures.get(t.defId), t.x, t.y, 36, 1, this.towerLayer);
+    const buffCount = snap.selectedSigns.filter((s) => {
+      const tid = resolveSignTower(s.name, s.target);
+      return tid === t.defId;
+    }).length;
+    if (buffCount > 0) {
+      const badge = this.acquire();
+      badge.circle(t.x + 15, t.y - 15, 7).fill(0x71c444).stroke({ width: 1.6, color: 0xfffdf6 });
+      this.towerLayer.addChild(badge);
+      this.text(String(Math.min(9, buffCount)), t.x + 15, t.y - 15, { size: 9, fill: 0xffffff, stroke: 0x438a22, strokeWidth: 1.5 });
+    }
+    this.towerViews.set(t.id, g);
+    if (t.id === this.selectedTowerId) {
+      const range = computeTowerRange(def, this.compilerStats());
+      const r = this.acquire();
+      r.circle(t.x, t.y, range).stroke({ width: 1.5, color: 0xe9cf8e, alpha: 0.8 });
+      r.circle(t.x, t.y, range).fill({ color: 0xe9cf8e, alpha: 0.06 });
+      this.overlayLayer.addChild(r);
+    }
+  }
+
+  /** 缓存的灵签聚合加成，缺失时提供零加成兜底。 */
+  private compilerStats(): AggregateStats {
+    return this.cachedStats ?? emptyCompilerStats();
+  }
+
+  /** 敌人：原型外形 + 数值血条/护盾条 + 图标化元素附着 + 状态徽记。 */
+  private drawEnemy(e: RuntimeEnemy): void {
+    drawEnemy(this, e, this.enemyViews);
+  }
+
+  private drawProjectile(p: GameSnapshot['projectiles'][number]): void {
+    const g = this.acquire();
+    const col = ELEMENT_COLOR[p.element] ?? 0xffffff;
+    const ang = Math.atan2(p.vy, p.vx);
+    g.moveTo(p.x - Math.cos(ang) * 10, p.y - Math.sin(ang) * 10)
+      .lineTo(p.x, p.y).stroke({ width: p.kind === 'arrow' ? 1.6 : 3, color: col, alpha: 0.45 });
+    g.circle(p.x, p.y, p.kind === 'arrow' ? 2.8 : 4.2).fill(0xffffff).stroke({ width: 1.5, color: col });
+    this.fxLayer.addChild(g);
+  }
+
+  /** 命中、元素反应、技能大范围符阵等战斗特效。 */
+  private drawEffect(fx: GameSnapshot['effects'][number]): void {
+    const alpha = Math.max(0, fx.ttl / fx.maxTtl);
+    const col = fx.element === 'shield' ? 0xffd166
+      : (REACTION_COLOR[fx.element] ?? ELEMENT_COLOR[fx.element] ?? 0xffffff);
+    const g = this.acquire();
+
+    if (fx.kind === 'skill') {
+      // 生效边界严格等于 fx.radius（与实际命中半径、选中预览共用同一数值）
+      const r = fx.radius;
+      g.circle(fx.x, fx.y, r).fill({ color: col, alpha: alpha * 0.12 })
+        .stroke({ width: 2.4, color: col, alpha: alpha * 0.95 });
+      g.circle(fx.x, fx.y, r * 0.72).stroke({ width: 1.2, color: 0xfff4d6, alpha: alpha * 0.6 });
+      const ripple = r * (0.25 + 0.6 * (1 - alpha));
+      g.circle(fx.x, fx.y, ripple).stroke({ width: 1.6, color: 0xffffff, alpha: alpha * 0.55 });
+      for (let k = 0; k < 8; k++) {
+        const ang = k * Math.PI / 4 + this.elapsed * 0.4;
+        g.moveTo(fx.x + Math.cos(ang) * r * 0.55, fx.y + Math.sin(ang) * r * 0.55)
+          .lineTo(fx.x + Math.cos(ang) * r, fx.y + Math.sin(ang) * r)
+          .stroke({ width: 1.8, color: col, alpha: alpha * 0.8 });
+      }
+      this.fxLayer.addChild(g);
+      this.sprite(this.elementTextures.get(ELEMENT_ICON_ID[fx.element] ?? ''), fx.x, fx.y, 32, alpha * 0.95);
+      return;
     }
 
-    const title = new Text({
-      text: `${map.name} · 空棋盘（M1）`,
-      style: { fontSize: 14, fill: 0xe8ecf6, fontFamily: 'sans-serif' },
-    });
-    title.position.set(12, 10);
-    this.markerLayer.addChild(title);
+    if (fx.kind === 'reaction') {
+      const r = fx.radius;
+      g.circle(fx.x, fx.y, r).stroke({ width: 1.5, color: col, alpha: alpha * 0.55 });
+      drawReactionShape(g, fx, col, alpha, r * (0.85 + (1 - alpha) * 0.45), this.elapsed);
+      this.fxLayer.addChild(g);
+      if (fx.label) {
+        const ly = fx.y - 40 - (1 - alpha) * 16;
+        this.sprite(this.elementTextures.get(REACTION_ELEMENT_ICON[fx.element] ?? ''),
+          fx.x - 22, ly, 14, alpha * 0.95);
+        this.text(fx.label, fx.x + 6, ly, {
+          size: 13, fill: 0xffffff, stroke: 0x141a29, strokeWidth: 3,
+          shadow: col, alpha: Math.min(1, alpha * 1.6),
+        });
+      }
+      return;
+    }
+
+    if (fx.kind === 'text') {
+      this.text(fx.label ?? '', fx.x, fx.y - (1 - alpha) * 20, {
+        size: 12, fill: col, stroke: 0x141a29, strokeWidth: 2, alpha,
+      });
+      return;
+    }
+
+    const r = Math.max(6, fx.radius * (1.2 - alpha * 0.55));
+    g.circle(fx.x, fx.y, r).stroke({ width: fx.kind === 'hit' ? 1.4 : 2, color: col, alpha: alpha * 0.85 });
+    if (fx.kind === 'explosion' || fx.kind === 'aura' || fx.kind === 'hit') {
+      g.circle(fx.x, fx.y, r * 0.7).fill({ color: col, alpha: alpha * 0.22 });
+    }
+    this.fxLayer.addChild(g);
+  }
+
+  /** 空闲安置点光环、悬停预览与终点完整值血条。 */
+  private drawOverlay(snap: GameSnapshot): void {
+    this.boardPainter.drawEndHp(snap);
+    const g = this.acquire();
+    const occupied = new Set(snap.towers.map((t) => `${Math.round(t.x)},${Math.round(t.y)}`));
+    const pulse = 0.5 + 0.5 * Math.sin(this.elapsed * 3);
+    for (const pad of this.boardPainter.pads) {
+      if (occupied.has(`${Math.round(pad.x)},${Math.round(pad.y)}`)) continue;
+      const isActive = !!this.hover?.pad
+        && Math.hypot(this.hover.x - pad.x, this.hover.y - pad.y) < 1;
+      if (isActive) {
+        g.circle(pad.x, pad.y, 20 + pulse * 2).fill({ color: 0xfff5b8, alpha: 0.55 })
+          .stroke({ width: 2.8, color: 0xe88418, alpha: 0.98 });
+      } else {
+        g.circle(pad.x, pad.y, 18).stroke({ width: 1.5, color: 0xfff9c4, alpha: 0.52 + pulse * 0.22 });
+        g.circle(pad.x, pad.y, 3.2).fill({ color: 0xfff9c4, alpha: 0.7 });
+      }
+    }
+    if (this.hover?.defId) {
+      const def = this.catalog.towers.towers.find((d) => d.id === this.hover!.defId);
+      const range = def ? computeTowerRange(def, this.compilerStats()) : 40;
+      const isOccupied = snap.towers.some((t) => Math.hypot(t.x - this.hover!.x, t.y - this.hover!.y) < 18);
+      const ok = !!this.hover.snapped && !isOccupied && snap.points >= (def?.cost ?? Infinity);
+      const col = ok ? 0x4b9829 : 0xd94b42;
+      g.circle(this.hover.x, this.hover.y, 16).fill({ color: col, alpha: 0.28 })
+        .stroke({ width: 1.8, color: col, alpha: 0.9 });
+      if (ok) {
+        g.circle(this.hover.x, this.hover.y, range).stroke({ width: 1.6, color: col, alpha: 0.7 });
+        g.circle(this.hover.x, this.hover.y, range).fill({ color: col, alpha: 0.06 });
+      }
+    } else if (this.hover?.skill) {
+      // 选中预览半径严格等于 GameCore.skillRadius()
+      const radius = SKILL_RADIUS + this.compilerStats().global.skillRadiusAdd;
+      const col = ELEMENT_COLOR[this.hover.skill] ?? 0xffffff;
+      const rot = this.elapsed * 0.9;
+      g.circle(this.hover.x, this.hover.y, radius).fill({ color: col, alpha: 0.12 })
+        .stroke({ width: 2.2, color: col, alpha: 0.95 });
+      g.circle(this.hover.x, this.hover.y, radius * 0.72).stroke({ width: 1.2, color: 0xfff0c4, alpha: 0.65 });
+      for (let k = 0; k < 6; k++) {
+        const ang = rot + k * Math.PI / 3;
+        g.moveTo(this.hover.x + Math.cos(ang) * radius * 0.9, this.hover.y + Math.sin(ang) * radius * 0.9);
+        g.arc(this.hover.x, this.hover.y, radius * 0.9, ang, ang + 0.45)
+          .stroke({ width: 3, color: col, alpha: 0.9 });
+      }
+      for (const e of snap.enemies) {
+        if (Math.hypot(e.x - this.hover.x, e.y - this.hover.y) <= radius) {
+          g.circle(e.x, e.y, e.radius + 5).stroke({ width: 2, color: 0xffe9a8, alpha: 0.95 });
+        }
+      }
+      this.overlayLayer.addChild(g);
+      this.sprite(this.elementTextures.get(ELEMENT_ICON_ID[this.hover.skill] ?? ''),
+        this.hover.x, this.hover.y, 28, 0.9, this.overlayLayer);
+      return;
+    }
+    this.overlayLayer.addChild(g);
   }
 }
