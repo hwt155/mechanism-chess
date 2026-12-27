@@ -17,6 +17,7 @@ npm-debug.log*
 .vite/
 .cache/
 coverage/
+artifacts/
 
 # editor / OS
 .vscode/*
@@ -25,5 +26,6 @@ coverage/
 .DS_Store
 Thumbs.db
 
-# workbuddy local logs (project skills are tracked)
+# workbuddy local logs and temporary research exports (project skills are tracked)
 .workbuddy/memory/
+*.miora
