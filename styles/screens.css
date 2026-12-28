@@ -2,8 +2,8 @@
 .screen { position: fixed; inset: 0; display: flex; flex-direction: column; }
 .title-screen { align-items: center; justify-content: center; overflow: hidden; background: #5c9bd6; }
 .title-backdrop {
-  position: absolute; inset: -4%; background-size: cover; background-position: center 42%;
-  filter: saturate(1.12) contrast(1.02); transform: scale(1.02);
+  position: absolute; inset: 0; background-size: cover; background-position: left center;
+  filter: saturate(1.12) contrast(1.02);
 }
 .title-vignette {
   position: absolute; inset: 0;
@@ -20,10 +20,13 @@
   margin: 0; font-size: 46px; font-weight: 900; letter-spacing: 6px; color: var(--wood-dark);
   text-shadow: 0 3px 0 #fff, 0 6px 0 #e8bf82;
 }
-.title-dot { color: var(--orange-deep); margin: 0 4px; }
-.title-sub { margin: 14px 0 28px; color: var(--muted); letter-spacing: 4px; font-size: 15px; font-weight: 700; }
 .title-actions { display: flex; justify-content: center; gap: 14px; flex-wrap: wrap; }
-.title-progress { margin-top: 24px; color: var(--wood-2); font-size: 12px; font-weight: 700; }
+/* 统计数据固定行高并预留高度，文字填入不会撑高整个标题容器 */
+.title-progress {
+  height: 22px; line-height: 22px; margin: 14px 0 26px;
+  overflow: hidden; white-space: nowrap;
+  color: var(--wood-2); font-size: 12px; font-weight: 700;
+}
 
 /* ── ② 关卡选择页 ── */
 .stage-screen { overflow: auto; padding-bottom: 28px; }
