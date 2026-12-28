@@ -299,6 +299,32 @@ try {
   assert(exitVisible, '退出对局按钮完整位于弹窗内且中心可命中');
   await page.click('#pause-settings');
   assert((await page.textContent('#modal h2')) === '设置', '设置弹窗可打开');
+  assert((await page.locator('#enable-elements-toggle').count()) === 1
+    && !(await page.locator('#enable-elements-toggle').isChecked()), '设置弹窗包含默认关闭的元素玩法开关');
+  await page.click('#enable-elements-toggle');
+  const enabledElements = await page.evaluate(() => ({
+    rules: window.JQ.game.rules,
+    skills: document.querySelectorAll('#skill-bar .skill-btn').length,
+    hidden: document.getElementById('skill-bar').classList.contains('hidden'),
+    hint: document.getElementById('elements-hint').textContent,
+    saved: localStorage.getItem('jgqt_enable_elements_v1'),
+  }));
+  assert(enabledElements.rules.enableReactions && enabledElements.rules.enableElementShields
+    && enabledElements.rules.enableElementSkills && !enabledElements.rules.filterReactionSigns,
+  '打开元素开关即时启用反应、护盾、主动战技与反应签');
+  assert(enabledElements.skills === 4 && !enabledElements.hidden && enabledElements.saved === '1'
+    && enabledElements.hint.includes('已启用'), '启用元素后技能栏立即显示并持久化设置');
+  await page.click('#enable-elements-toggle');
+  const disabledElements = await page.evaluate(() => ({
+    rules: window.JQ.game.rules,
+    skills: document.querySelectorAll('#skill-bar .skill-btn').length,
+    hidden: document.getElementById('skill-bar').classList.contains('hidden'),
+    saved: localStorage.getItem('jgqt_enable_elements_v1'),
+  }));
+  assert(!disabledElements.rules.enableReactions && !disabledElements.rules.enableElementShields
+    && !disabledElements.rules.enableElementSkills && disabledElements.rules.filterReactionSigns
+    && disabledElements.skills === 0 && disabledElements.hidden && disabledElements.saved === '0',
+  '关闭元素开关即时恢复纯伤害并隐藏技能栏');
   assert((await page.locator('#show-hp-toggle').count()) === 1 && (await page.locator('#show-end-hp-toggle').count()) === 1,
     '显示血量设置位于设置弹窗中');
   assert((await page.textContent('#fx-alpha-value')) === '100%' && (await page.locator('#fx-alpha-range').inputValue()) === '100',

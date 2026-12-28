@@ -1,7 +1,11 @@
 import type { GameCore } from '../core/game';
 import type { FixedStepLoop } from '../core/loop';
+import { rulesForElements } from '../core/variant';
 import type { PixiRenderer } from '../render/PixiRenderer';
-import { CLOSE_ICON, FX_ALPHA_KEY, SHOW_END_HP_KEY, SHOW_HP_KEY, $, type ModalKind, type ScreenKind } from './constants';
+import {
+  CLOSE_ICON, ENABLE_ELEMENTS_KEY, FX_ALPHA_KEY, SHOW_END_HP_KEY, SHOW_HP_KEY,
+  $, type ModalKind, type ScreenKind,
+} from './constants';
 import {
   codexItemsHtml, infoRowsHtml, resultModalHtml, signModalHtml,
 } from './templates';
@@ -15,6 +19,7 @@ export interface ModalHost {
   buildStageGrid(): void;
   setDebugOpen(v: boolean): void;
   toast(text: string): void;
+  onRulesChanged(): void;
 }
 
 /** 管理暂停、设置、选签、结算与图鉴弹窗及其遮罩语义。 */
@@ -24,6 +29,8 @@ export class ModalController {
   showEndHp = true;
   /** 战斗特效透明度（0~100，默认 100）。 */
   fxAlpha = 100;
+  /** 元素玩法总开关（反应 / 护盾 / 主动战技 / 反应签）。 */
+  enableElements: boolean;
   private codexFromPause = false;
 
   constructor(
@@ -32,6 +39,7 @@ export class ModalController {
     private readonly loop: FixedStepLoop,
     private readonly host: ModalHost,
   ) {
+    this.enableElements = game.rules.enableReactions;
     try {
       this.showHp = localStorage.getItem(SHOW_HP_KEY) !== '0';
       this.showEndHp = localStorage.getItem(SHOW_END_HP_KEY) !== '0';
@@ -147,15 +155,16 @@ export class ModalController {
     });
   }
 
-  /** 设置弹窗：显示敌人血量与终点完整值开关。 */
+  /** 设置弹窗：元素玩法、血量显示与战斗特效透明度。 */
   openSettingsModal(): void {
     this.modal = 'settings';
     $('modal').innerHTML = `<div class="modal-box settings-box">
       <div class="modal-head"><h2>设置</h2>${CLOSE_ICON}</div>
       <div class="modal-scroll">
         <div class="settings-list">
-          <label class="setting-row"><span>显示敌人血量与护盾数值</span><input type="checkbox" id="show-hp-toggle" ${this.showHp ? 'checked' : ''} /></label>
-          <label class="setting-row"><span>显示地图终点完整值</span><input type="checkbox" id="show-end-hp-toggle" ${this.showEndHp ? 'checked' : ''} /></label>
+          <label class="setting-row"><span>启用元素玩法<small id="elements-hint">${this.elementsHint()}</small></span><input type="checkbox" class="ios-switch" id="enable-elements-toggle" ${this.enableElements ? 'checked' : ''} /></label>
+          <label class="setting-row"><span>显示敌人血量与护盾数值</span><input type="checkbox" class="ios-switch" id="show-hp-toggle" ${this.showHp ? 'checked' : ''} /></label>
+          <label class="setting-row"><span>显示地图终点完整值</span><input type="checkbox" class="ios-switch" id="show-end-hp-toggle" ${this.showEndHp ? 'checked' : ''} /></label>
           <div class="setting-row slider-row">
             <span>战斗特效透明度</span>
             <div class="setting-slider">
@@ -168,6 +177,13 @@ export class ModalController {
     </div>`;
     $('modal').classList.remove('hidden');
     $('modal-close').addEventListener('click', () => this.openPauseModal(false));
+    $('enable-elements-toggle').addEventListener('change', (ev) => {
+      this.enableElements = (ev.target as HTMLInputElement).checked;
+      this.game.setRules(rulesForElements(this.enableElements));
+      $('elements-hint').textContent = this.elementsHint();
+      try { localStorage.setItem(ENABLE_ELEMENTS_KEY, this.enableElements ? '1' : '0'); } catch { /* 忽略 */ }
+      this.host.onRulesChanged();
+    });
     $('show-hp-toggle').addEventListener('change', (ev) => {
       this.showHp = (ev.target as HTMLInputElement).checked;
       this.renderer.setShowHp(this.showHp);
@@ -267,6 +283,13 @@ export class ModalController {
         }
       });
     });
+  }
+
+  /** 元素玩法开关的辅助说明。 */
+  private elementsHint(): string {
+    return this.enableElements
+      ? '元素反应、护盾、主动战技与反应签均已启用'
+      : '关闭后按纯伤害结算，无反应、护盾与主动战技';
   }
 
   /** 刷新暂停信息子页的统计行。 */

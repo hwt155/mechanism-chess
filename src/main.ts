@@ -1,14 +1,21 @@
 import { catalog, validateCatalog } from './data/catalog';
 import { GameCore } from './core/game';
 import { FixedStepLoop } from './core/loop';
+import { DEFAULT_VARIANT_RULES, rulesForElements } from './core/variant';
 import { PixiRenderer } from './render/PixiRenderer';
 import { AppUI } from './ui/app';
+import { ENABLE_ELEMENTS_KEY } from './ui/constants';
 
 async function bootstrap(): Promise<void> {
   const check = validateCatalog(catalog);
   if (!check.ok) console.error('目录校验失败：', check.errors);
 
-  const game = new GameCore(catalog, Math.random, window.localStorage);
+  let enableElements = DEFAULT_VARIANT_RULES.enableReactions;
+  try {
+    const saved = localStorage.getItem(ENABLE_ELEMENTS_KEY);
+    if (saved === '1' || saved === '0') enableElements = saved === '1';
+  } catch { /* 忽略隐私模式 */ }
+  const game = new GameCore(catalog, Math.random, window.localStorage, rulesForElements(enableElements));
   const host = document.getElementById('canvas-host')!;
   const renderer = new PixiRenderer(host, catalog);
   await renderer.init();

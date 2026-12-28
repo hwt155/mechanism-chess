@@ -89,6 +89,13 @@ export class AppUI implements ModalHost, DebugHost {
   /** 设置弹窗的显隐委托。 */
   setDebugOpen(v: boolean): void { this.debugPanel.setOpen(v); }
 
+  /** 元素玩法开关切换后重建技能栏与悬停预览。 */
+  onRulesChanged(): void {
+    this.buildSkillBar();
+    this.renderer.setHover(null);
+    this.refresh();
+  }
+
   /** 关闭当前弹窗。 */
   closeModal(): void { this.modals.closeModal(); }
 
@@ -110,9 +117,15 @@ export class AppUI implements ModalHost, DebugHost {
     this.refresh();
   }
 
-  /** 构建顶部栏 4 枚官方元素图标战技按钮。 */
+  /** 构建顶部栏 4 枚官方元素图标战技按钮；纯伤害变体下不显示。 */
   private buildSkillBar(): void {
     const bar = $('skill-bar');
+    if (!this.game.rules.enableElementSkills) {
+      bar.innerHTML = '';
+      bar.classList.add('hidden');
+      bar.onclick = null;
+      return;
+    }
     bar.innerHTML = SKILLS.map((s) => `
       <button class="skill-btn ${s.id}" data-skill="${s.id}" style="--skill-color:${s.color}" title="${s.name}元素战技（快捷键 ${s.key}）">
         <span class="skill-key">${s.key}</span>
@@ -120,7 +133,8 @@ export class AppUI implements ModalHost, DebugHost {
         <span class="skill-label">${s.name}</span>
         <span class="skill-cd hidden"></span>
       </button>`).join('');
-    bar.addEventListener('click', (ev) => {
+    bar.classList.remove('hidden');
+    bar.onclick = (ev) => {
       const btn = (ev.target as HTMLElement).closest<HTMLButtonElement>('[data-skill]');
       if (!btn) return;
       const el = btn.dataset.skill!;
@@ -129,7 +143,7 @@ export class AppUI implements ModalHost, DebugHost {
       this.game.selectSkill(this.game.activeSkill === el ? null : el);
       this.hidePopover();
       this.refresh();
-    });
+    };
   }
 
   /** 绑定三段式页面按钮、画布交互与快捷键。 */
@@ -231,7 +245,7 @@ export class AppUI implements ModalHost, DebugHost {
     window.addEventListener('keydown', (ev) => {
       if (ev.target instanceof HTMLSelectElement) return;
       const idx = SKILLS.findIndex((s) => s.key === ev.key);
-      if (idx >= 0 && this.screen === 'game') {
+      if (idx >= 0 && this.screen === 'game' && this.game.rules.enableElementSkills) {
         const el = SKILLS[idx].id;
         this.game.selectSkill(this.game.activeSkill === el ? null : el);
         this.hidePopover();
