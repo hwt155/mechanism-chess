@@ -164,6 +164,18 @@ try {
   await page.mouse.click(padPoint.x, padPoint.y);
   assert(await page.isVisible('#tower-popover'), '点击空安置点弹出机关选择盘');
   assert((await page.locator('#tower-popover [data-build]').count()) === 11, '选择盘展示 11 枚透明机关棋子');
+  const pickerFit = await page.evaluate(() => {
+    const pop = document.getElementById('tower-popover');
+    const pb = pop.getBoundingClientRect();
+    const cards = [...pop.querySelectorAll('.build-card')];
+    return cards.every((el) => {
+      const b = el.getBoundingClientRect();
+      const name = el.querySelector('.b-name');
+      return b.left >= pb.left && b.right <= pb.right && b.bottom <= pb.bottom
+        && name.scrollWidth <= name.clientWidth;
+    });
+  });
+  assert(pickerFit, '机关选择盘 11 张卡片与名称完整落在弹窗内（4 列布局无裁切）');
   await page.screenshot({ path: path.join(outDir, 'build-picker.png') });
   await page.click('#tower-popover [data-build="water"]');
   const tower = await page.evaluate(() => window.JQ.game.towers[0]);
@@ -502,6 +514,89 @@ try {
   assert((await page.textContent('#modal .info-block')).includes('肉鸽无限'), '无限模式启动成功');
   await page.click('#modal-close');
 
+  console.log('5c. R2 善利击杀回点与风住尘香扇面击退');
+  const r2 = await page.evaluate(() => {
+    const g = window.JQ.game;
+    g.setDebugUnlocked(true);
+    g.debugAddPoints(6000);
+    g.startRound();
+    g.clearPendingSpawns();
+    const pad = g.getPads()[0];
+    g.buildTower('collect', pad.x, pad.y);
+    g.debugSpawn('hillichurl', 1);
+    const e = g.enemies[g.enemies.length - 1];
+    e.x = pad.x + 30; e.y = pad.y;
+    const before = g.points;
+    g.onKill(e);
+    const award = g.points - before - e.points;
+    const hasFloat = g.effects.some((f) => f.kind === 'text' && f.label === '+20');
+
+    g.enemies = [];
+    g.debugSpawn('hillichurl', 1);
+    const w = g.enemies[0];
+    g.step(2.0);
+    const near = g.getPads().reduce((best, p) =>
+      Math.hypot(p.x - w.x, p.y - w.y) < Math.hypot(best.x - w.x, best.y - w.y) ? p : best);
+    const t = g.buildTower('wind', near.x, near.y);
+    t.rotation = Math.atan2(w.y - t.y, w.x - t.x);
+    t.cooldown = 0;
+    const p0 = w.progress, s0 = w.segT;
+    g.step(1 / 60);
+    return { award, hasFloat, knockback: p0 - w.progress, segBack: s0 - w.segT };
+  });
+  assert(r2.award === 20 && r2.hasFloat, '善利范围内击杀发放一次 20 点并显示 +20 飘字');
+  assert(r2.knockback > 14 && r2.knockback < 19 && r2.segBack > 0,
+    `风住尘香开火击退扇面内敌人并回退 segT（位移 ${r2.knockback.toFixed(1)}px）`);
+
+  console.log('5d. 禁用元素过滤与机关数量上限强制生效');
+  const enforced = await page.evaluate(() => {
+    const g = window.JQ.game;
+    g.bannedElements = ['anemo', 'electro'];
+    g.enterSignPhase();
+    const guiEl = { 水: 'water', 火: 'fire', 冰: 'ice', 风: 'wind', 雷: 'thunder' };
+    const groupTowers = g.catalog.signs.meta.groupTowers;
+    const bad = [];
+    for (let i = 0; i < 60; i++) {
+      g.freeRerolls = 10;
+      g.rerollSigns();
+      for (const c of g.signChoices) {
+        const grp = /（组(\d+)）/.exec(c.sign.name);
+        const t = grp ? groupTowers[grp[1]]
+          : (guiEl[/融解·(水|火|冰|风|雷)/.exec(c.sign.name)?.[1]] ?? c.sign.target);
+        if (t === 'wind' || t === 'thunder') bad.push(c.sign.id);
+        if (c.gui) {
+          const gt = guiEl[/融解·(水|火|冰|风|雷)/.exec(c.gui.name)?.[1]];
+          if (gt === 'wind' || gt === 'thunder') bad.push(c.gui.id);
+        }
+      }
+    }
+    return { bad, choices: g.signChoices.length };
+  });
+  assert(enforced.bad.length === 0 && enforced.choices > 0,
+    '禁用风/雷后候选签（含分组签与附带诡签）均不含对应元素');
+  await page.click('#modal-skip');
+  const cap = await page.evaluate(() => {
+    const g = window.JQ.game;
+    g.debugAddPoints(200000);
+    const pads = g.getPads();
+    for (let i = 0; i < pads.length && g.towers.length < g.maxTowers; i++) {
+      g.buildTower('water', pads[i].x, pads[i].y);
+    }
+    const extra = pads.length > g.maxTowers
+      ? g.buildTower('fire', pads[g.maxTowers].x, pads[g.maxTowers].y) : 'no-pad';
+    return { count: g.towers.length, max: g.maxTowers, extra: !!extra };
+  });
+  assert(cap.count === cap.max && !cap.extra, `机关建造被限制在 ${cap.max} 座上限`);
+  const emptyPad = await page.evaluate(() => {
+    const { renderer, game } = window.JQ;
+    const p = game.getPads().find((pad) =>
+      !game.towers.some((t) => Math.hypot(t.x - pad.x, t.y - pad.y) < 18));
+    return p ? renderer.worldToScreen(p.x, p.y) : null;
+  });
+  assert(emptyPad !== null, '满上限时仍有空闲基座可用于验证 UI 限制');
+  await page.mouse.click(emptyPad.x, emptyPad.y);
+  assert(await page.isHidden('#tower-popover'), '满上限点击空安置点不弹出机关选择盘');
+  assert((await page.textContent('#toast')).includes('上限'), '满上限提示先铲除旧机关');
   assert(errors.length === 0, `控制台无报错（实际 ${errors.length} 条）`);
   console.log('\nEdge 冒烟测试全部通过；截图已保存至 artifacts/');
 } catch (err) {
