@@ -75,6 +75,29 @@ export function updateEnemies(dt: number, ctx: CombatContext): void {
       if (remain - dt <= 0) e.auras.delete(el);
       else e.auras.set(el, remain - dt);
     }
+    if (e.slowTimer > 0) {
+      e.slowTimer -= dt;
+      if (e.slowTimer <= 0) e.slowFactor = 1;
+    }
+    if (e.allResTimer > 0) {
+      e.allResTimer -= dt;
+      if (e.allResTimer <= 0) e.allResDown = 0;
+    }
+    if (e.anemoResTimer > 0) {
+      e.anemoResTimer -= dt;
+      if (e.anemoResTimer <= 0) e.anemoResStacks = 0;
+    }
+    for (let i = e.fieldDots.length - 1; i >= 0; i--) {
+      const dot = e.fieldDots[i];
+      dot.timer -= dt;
+      dot.tick -= dt;
+      if (dot.tick <= 0) {
+        dot.tick = 0.5;
+        ctx.damage?.(e, dot.dps * 0.5, dot.element, false);
+      }
+      if (dot.timer <= 0 || !e.alive) e.fieldDots.splice(i, 1);
+    }
+    if (!e.alive) continue;
     if (e.physResistTimer > 0) {
       e.physResistTimer -= dt;
       if (e.physResistTimer <= 0) e.physResistDown = 0;

@@ -78,7 +78,7 @@ export function signToModifiers(
     const tower = groupTowers[groupMatch[1]] ?? DEFAULT_GROUP_TOWERS[groupMatch[1]] ?? 'water';
     if (e.includes('攻击等级')) return [m(id, 'stat', 'atkLevel', 1, 'tower', tower)];
     if (e.includes('精通等级')) return [m(id, 'stat', 'masteryLevel', 1, 'tower', tower)];
-    if (e.includes('攻速')) return [m(id, 'stat', 'attackSpeedMul', 0.20, 'tower', tower)];
+    if (e.includes('攻速') || e.includes('攻击速度')) return [m(id, 'stat', 'attackSpeedMul', 0.20, 'tower', tower)];
     if (e.includes('警戒范围')) return [m(id, 'stat', 'rangeAdd', 25, 'tower', tower)];
   }
 
@@ -118,6 +118,9 @@ export function signToModifiers(
     ling_71: 'thunderRain', ling_72: 'godThunder', ling_73: 'markTarget', ling_74: 'chaosOrb',
     ling_27: 'homingBubble', ling_28: 'hydroRing', ling_33: 'pyroRing', ling_38: 'cryoRing',
     ling_41: 'anemoRing', ling_46: 'electroRing', ling_53: 'reexplode', ling_54: 'repairMine',
+    // R1 八枚描述型灵签
+    ling_32: 'fireVsGeo', ling_36: 'frostBurst', ling_37: 'chillSlow', ling_39: 'allResDown',
+    ling_40: 'pullWind', ling_42: 'anemoResDown', ling_48: 'thunderCharge', ling_49: 'arrowBlast',
   };
   const target = sign.target && ELEMENT_TARGET[sign.target];
   const out: Modifier[] = [];

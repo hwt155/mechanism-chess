@@ -53,6 +53,7 @@ export function buildTower(
   const tower: RuntimeTower = {
     id: ctx.nextId(), defId, x: pad.x, y: pad.y,
     rotation: 0, cooldown: 0, facing: 0, pulseTimer: 0,
+    chargeStacks: 0, chargeTimer: 0, idleChargeStacks: 0, idleChargeTimer: 0, orbCharge: 0,
   };
   ctx.towers.push(tower);
   ctx.emit({ type: 'build', text: def.name, x: pad.x, y: pad.y });

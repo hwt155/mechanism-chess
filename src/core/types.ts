@@ -17,6 +17,15 @@ export interface ShieldState {
   maxHp: number;
 }
 
+/** 灵签场地持续伤害（液态火 / 内在浪潮 / 冰雾等），与反应 DoT 独立并存。 */
+export interface EnemyFieldDot {
+  element: string;
+  dps: number;
+  timer: number;
+  tick: number;
+  source: string;
+}
+
 export interface RuntimeEnemy {
   id: number;
   defId: string;
@@ -39,6 +48,16 @@ export interface RuntimeEnemy {
   frozenTimer: number;
   bindTimer: number;
   slowFactor: number;
+  /** 飞雪减速剩余时长，到期恢复 slowFactor。 */
+  slowTimer: number;
+  /** 清净：全元素抗性降低比例与剩余时长。 */
+  allResDown: number;
+  allResTimer: number;
+  /** 风啸：风抗降低叠层（≤3）与剩余时长。 */
+  anemoResStacks: number;
+  anemoResTimer: number;
+  /** 灵签场地持续伤害列表。 */
+  fieldDots: EnemyFieldDot[];
   physResistDown: number;
   physResistTimer: number;
   dotTimer: number;
@@ -69,6 +88,14 @@ export interface RuntimeTower {
   cooldown: number;
   facing: number;
   pulseTimer: number;
+  /** 蓄雷：命中后自身攻击力加成叠层与计时。 */
+  chargeStacks: number;
+  chargeTimer: number;
+  /** 歌扇萦风：不攻击时的蓄力层与计时，攻击后清零。 */
+  idleChargeStacks: number;
+  idleChargeTimer: number;
+  /** 滚雷机关：追踪能量团连续蓄能时间与伤害倍率。 */
+  orbCharge: number;
 }
 
 export interface RuntimeProjectile {
@@ -86,20 +113,36 @@ export interface RuntimeProjectile {
   rotatable: boolean;
   fanAngle: number;
   life: number;
-  kind: 'bolt' | 'arrow' | 'ice' | 'fan' | 'instant';
+  kind: 'bolt' | 'arrow' | 'ice' | 'fan' | 'bubble' | 'orb' | 'instant';
+  /** 追踪目标（兴波水泡 / 滚雷能量团），0 表示直线弹道。 */
+  targetId: number;
+  /** 发射时基础攻击力，用于命中派生霜爆/爆弹/液态火等二次伤害。 */
+  atk: number;
   alive: boolean;
 }
 
 export interface RuntimeEffect {
   id: number;
-  kind: 'hit' | 'reaction' | 'explosion' | 'aura' | 'text' | 'skill';
+  kind:
+    | 'hit' | 'reaction' | 'explosion' | 'aura' | 'text' | 'skill'
+    | 'muzzle' | 'beam' | 'burst' | 'vortex' | 'lightning' | 'eruption'
+    | 'vine' | 'wave' | 'link' | 'ringPulse'
+    // 机关专属攻击表现（无靶心圆环）：火焰灼烧 / 电弧 / 冰雾 / 水波纹 / 绿色风 /
+    // 绳索 / 光幕墙 / 炸弹爆炸 / 玄名场地增益 / 善利回点 / 物理火星 / 水流喷射 / 符印
+    | 'flame' | 'arc' | 'frost' | 'ripple' | 'gust' | 'rope' | 'barrier'
+    | 'bomb' | 'fieldBuff' | 'collect' | 'spark' | 'jet' | 'rune';
   x: number;
   y: number;
+  /** 连线类特效终点坐标（beam / link）。 */
+  x2?: number;
+  y2?: number;
   radius: number;
   ttl: number;
   maxTtl: number;
   element: string;
   label?: string;
+  /** 质变灵签触发的强化样式标记。 */
+  upgraded?: boolean;
 }
 
 export interface PendingSpawn {
