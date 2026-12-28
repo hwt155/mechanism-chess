@@ -5,26 +5,33 @@
 }
 .modal-box {
   position: relative; display: flex; flex-direction: column;
-  width: min(1000px, 94vw); max-height: 88vh; overflow: hidden; padding: 0 24px 24px;
+  width: min(1000px, 94vw); max-height: 92vh; overflow: hidden; padding: 0 24px 20px;
   background: linear-gradient(180deg, #fffdf6, #fff2d9);
   border: 4px solid var(--wood-deep); border-radius: 24px;
   box-shadow: 0 7px 0 var(--wood-2), 0 18px 46px rgba(30,25,10,0.4), inset 0 0 0 3px #fff;
 }
-/* 标题与关闭按钮固定在弹窗头部，内容区独立滚动 */
+/* 标题与关闭按钮固定在弹窗头部，内容区独立滚动，操作按钮固定在底栏永不被裁切 */
 .modal-head {
   flex-shrink: 0; display: flex; align-items: flex-start; justify-content: space-between;
   gap: 16px; padding: 18px 0 12px; border-bottom: 2px solid #f0d7ac; margin-bottom: 12px;
 }
-.modal-scroll { flex: 1; min-height: 0; overflow-y: auto; padding-right: 8px; }
-.modal-scroll::-webkit-scrollbar { width: 13px; }
+.modal-scroll { flex: 1; min-height: 0; overflow-y: auto; padding: 0 10px 6px 0; }
+.modal-foot {
+  flex-shrink: 0; margin-top: 12px; padding-top: 12px;
+  border-top: 2px solid #f0d7ac; background: transparent;
+}
+.modal-scroll::-webkit-scrollbar { width: 15px; }
 .modal-scroll::-webkit-scrollbar-track {
   background: #f3dfbc; border: 2px solid var(--wood-2); border-radius: 10px;
 }
+/* 滑块用与轨道同色的内缩边框，滚到两端时也不遮挡轨道外框 */
 .modal-scroll::-webkit-scrollbar-thumb {
   background: linear-gradient(180deg, #e5b26e, #c78a48);
-  border: 2px solid #fff6df; border-radius: 10px;
+  border: 3px solid #f3dfbc; border-radius: 10px; background-clip: padding-box;
 }
 .modal-scroll::-webkit-scrollbar-thumb:hover { background: linear-gradient(180deg, #ffc66d, #e88418); }
+.modal-scroll::-webkit-scrollbar-button { display: none; height: 0; }
+.modal-scroll::-webkit-scrollbar-corner { background: transparent; }
 .modal-close {
   flex-shrink: 0; width: 36px; height: 36px;
   display: flex; align-items: center; justify-content: center;
@@ -72,13 +79,24 @@
   padding: 10px 12px; background: #fff5df; border: 2px solid #f0d7ac;
   border-radius: 12px; font-size: 13px; font-weight: 700; cursor: pointer;
 }
-.setting-row input { width: 18px; height: 18px; accent-color: var(--green-deep); }
+.setting-row input[type="checkbox"] { width: 18px; height: 18px; accent-color: var(--green-deep); }
+.setting-row.slider-row { cursor: default; }
+.setting-slider { display: flex; align-items: center; gap: 10px; flex: 0 0 auto; }
+.setting-slider input[type="range"] {
+  width: 130px; height: 18px; margin: 0; cursor: pointer;
+  accent-color: var(--orange-deep); background: transparent;
+}
+.setting-slider output {
+  min-width: 40px; text-align: right; font-weight: 900; color: var(--orange-deep);
+  font-family: ui-monospace, Consolas, monospace;
+}
 
 .toast {
-  position: fixed; bottom: 28px; left: 50%; transform: translateX(-50%);
+  position: fixed; top: 82px; left: 50%; transform: translateX(-50%);
   padding: 9px 20px; background: var(--wood-dark); color: var(--cream);
-  border: 3px solid #f6d79f; border-radius: 18px; z-index: 50;
+  border: 3px solid #f6d79f; border-radius: 18px; z-index: 60;
   font-weight: 800; box-shadow: 0 5px 16px rgba(40,30,12,0.3);
+  pointer-events: none;
 }
 
 /* ── 可拖动调试面板 ── */
@@ -95,8 +113,9 @@
 }
 .debug-head:active { cursor: grabbing; }
 .icon-close {
-  width: 26px; height: 26px; border: 2px solid #a93a33; border-radius: 50%;
+  width: 26px; height: 26px; padding: 0; border: 2px solid #a93a33; border-radius: 50%;
   background: linear-gradient(180deg, #ff9a90, #e85b52); color: #fff;
+  display: flex; align-items: center; justify-content: center;
   cursor: pointer; font-size: 13px; font-weight: 900; line-height: 1;
 }
 .icon-close:hover { filter: brightness(1.08); }

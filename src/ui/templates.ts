@@ -114,11 +114,11 @@ export function signModalHtml(game: GameCore): string {
       <div class="choice-grid">${choices.map((c, i) => signCardHtml(c.sign, game.catalog, {
     mode: 'choice', index: i, cost: c.cost, gui: c.gui, free: game.freeSignPending > 0,
   })).join('')}</div>
-      <div class="modal-actions">
-        <button class="btn" id="modal-reroll" ${cantAfford ? 'disabled title="奇术点不足"' : ''}>刷新（${refreshPrice}）</button>
-        <button class="btn" id="modal-skip">${fromXp ? '跳过选签（不领取）' : `跳过选签（${game.autoStartTimer || 3}s 后自动开波）`}</button>
-      </div>
     </div>
+    <div class="modal-foot"><div class="modal-actions">
+      <button class="btn" id="modal-reroll" ${cantAfford ? 'disabled title="奇术点不足"' : ''}>刷新（${refreshPrice}）</button>
+      <button class="btn" id="modal-skip">${fromXp ? '跳过选签（不领取）' : `跳过选签（${game.autoStartTimer || 3}s 后自动开波）`}</button>
+    </div></div>
   </div>`;
 }
 
@@ -137,12 +137,12 @@ export function resultModalHtml(game: GameCore): string {
         <div class="row"><span>累计奇术点</span><span>${s.pointsEarned}</span></div>
         <div class="row"><span>选签数 / 诡签</span><span>${game.selectedSigns.length} / ${s.guiPicked}</span></div>
       </div>
-      <div class="modal-actions">
-        <button class="btn primary" id="modal-retry">再来一局</button>
-        ${win && !game.endless && game.stage < 10 ? '<button class="btn primary" id="modal-next">下一局</button>' : ''}
-        <button class="btn" id="modal-stages">返回选关</button>
-      </div>
     </div>
+    <div class="modal-foot"><div class="modal-actions">
+      <button class="btn primary" id="modal-retry">再来一局</button>
+      ${win && !game.endless && game.stage < 10 ? '<button class="btn primary" id="modal-next">下一局</button>' : ''}
+      <button class="btn" id="modal-stages">返回选关</button>
+    </div></div>
   </div>`;
 }
 

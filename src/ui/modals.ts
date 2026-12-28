@@ -100,9 +100,7 @@ export class ModalController {
       </div>`;
     $('modal').innerHTML = `<div class="modal-box pause-box">
       <div class="modal-head"><h2>${showInfo ? '对局信息' : '暂停'}</h2>${CLOSE_ICON}</div>
-      <div class="modal-scroll">${body}
-        ${showInfo ? '<div class="modal-actions"><button class="btn primary" id="pause-back">返回</button></div>' : ''}
-      </div>
+      <div class="modal-scroll">${body}</div>
     </div>`;
     $('modal').classList.remove('hidden');
     $('modal-close').addEventListener('click', () => this.resumeFromPause());
