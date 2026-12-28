@@ -89,6 +89,54 @@ describe('GameCore 核心循环', () => {
   });
 });
 
+describe('无限模式最高波次统计', () => {
+  it('失败结算时记录到达波次并写入存档', () => {
+    const store = memoryStore();
+    const game = new GameCore(catalog, rng(), store);
+    game.startStage(1, true);
+    game.wave = 7;
+    game.startRound();
+    game.coreHp = 0;
+    game.step(1 / 60);
+    expect(game.phase).toBe('result');
+    expect(game.result).toBe('lose');
+    expect(game.endlessBest).toBe(7);
+    const reloaded = new GameCore(catalog, rng(), store);
+    expect(reloaded.endlessBest).toBe(7);
+  });
+
+  it('中途退出与重新开始均记录最高波次且只增不减', () => {
+    const store = memoryStore();
+    const game = new GameCore(catalog, rng(), store);
+    game.startStage(1, true);
+    game.wave = 5;
+    game.returnToMenu();
+    expect(game.endlessBest).toBe(5);
+    game.startStage(1, true);
+    game.wave = 3;
+    game.startStage(1, true);
+    expect(game.endlessBest).toBe(5);
+    game.wave = 9;
+    game.startStage(1, true);
+    expect(game.endlessBest).toBe(9);
+    expect(new GameCore(catalog, rng(), store).endlessBest).toBe(9);
+  });
+
+  it('剧情模式失败不改动无限模式最高波次', () => {
+    const store = memoryStore();
+    const game = new GameCore(catalog, rng(), store);
+    game.endlessBest = 12;
+    game.save();
+    game.startStage(1);
+    game.wave = 4;
+    game.startRound();
+    game.coreHp = 0;
+    game.step(1 / 60);
+    expect(game.phase).toBe('result');
+    expect(game.endlessBest).toBe(12);
+  });
+});
+
 describe('102 枚灵妙签声明式映射', () => {
   it('每枚签都映射到至少一条 Modifier', () => {
     for (const sign of catalog.signs.signs) {

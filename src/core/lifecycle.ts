@@ -1,7 +1,15 @@
 import type { GameCore } from './game';
 
+/** 记录无限模式本局到达波次并持久化最高记录（结算、退出与重开共用）。 */
+function recordEndlessBest(game: GameCore): void {
+  if (!game.endless || game.endlessBest >= game.wave) return;
+  game.endlessBest = game.wave;
+  game.save();
+}
+
 /** 退出当前对局回到关卡选择界面（保留成长存档）。 */
 export function returnToMenu(game: GameCore): void {
+  recordEndlessBest(game);
   game.phase = 'menu';
   game.towers = [];
   game.enemies = [];
@@ -24,6 +32,7 @@ export function returnToMenu(game: GameCore): void {
 
 /** 开启指定棋阵，重置局内状态、禁用元素与灵签编译缓存。 */
 export function startStage(game: GameCore, stageNo: number, endless = false): void {
+  recordEndlessBest(game);
   if (!endless && !game.debugUnlocked && stageNo > game.unlockedStage) {
     game.emit({ type: 'message', text: '该棋阵尚未解锁' });
     return;
@@ -75,12 +84,12 @@ export function finishGame(game: GameCore, result: 'win' | 'lose'): void {
   game.result = result;
   game.phase = 'result';
   game.emit({ type: 'result', text: result });
+  recordEndlessBest(game);
   if (result === 'win') {
     if (!game.endless) {
       game.unlockedStage = Math.max(game.unlockedStage, Math.min(10, game.stage + 1));
       game.addExp(game.evaluateChallenges());
     } else {
-      game.endlessBest = Math.max(game.endlessBest, game.wave);
       game.addExp(game.wave * 10);
     }
     game.save();
