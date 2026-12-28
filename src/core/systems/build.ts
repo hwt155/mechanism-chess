@@ -44,6 +44,7 @@ export function buildTower(
 ): RuntimeTower | null {
   const def = ctx.registry.towerById.get(defId);
   if (!def || (!ctx.debugUnlocked && def.unlockLv > ctx.level) || ctx.points < def.cost) return null;
+  if (ctx.towers.length >= ctx.maxTowers) return null;
   const pad = snapToPad(ctx, x, y);
   if (!pad) return null;
   if (ctx.towers.some((t) => Math.hypot(t.x - pad.x, t.y - pad.y) < 18)) return null;

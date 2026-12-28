@@ -174,6 +174,11 @@ export class GameCore implements TowerState, SignFlowState, DebugHost {
     });
   }
 
+  /** 按 progression.json 的 challenges 表结算本局挑战经验。 */
+  evaluateChallenges(): number {
+    return this.progression.evaluateChallenges(this.stats, this.result === 'win');
+  }
+
   /** 计算第 n 次经验选签所需阈值（n 从 1 起，公式见 progression.json.signXpCurve）。 */
   signXpThresholdFor(n: number): number {
     const c = this.catalog.progression.signXpCurve;
@@ -231,6 +236,8 @@ export class GameCore implements TowerState, SignFlowState, DebugHost {
       currentPoints: this.points,
       diminishAfter: this.softCaps.signStacks.diminishAfter,
       diminishFactor: this.softCaps.signStacks.diminishFactor,
+      atkDiminishAfter: this.softCaps.towerAtkLevel.diminishAfter,
+      atkDiminishFactor: this.softCaps.towerAtkLevel.diminishFactor,
       groupTowers: this.catalog.signs.meta.groupTowers,
     });
   }

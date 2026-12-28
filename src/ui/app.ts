@@ -289,6 +289,10 @@ export class AppUI implements ModalHost, DebugHost {
 
   /** 点击空安置点：弹出 11 机关选择盘，点选后直接吸附建造在该点。 */
   private showBuildPopover(pad: { x: number; y: number }): void {
+    if (this.game.towers.length >= this.game.maxTowers) {
+      this.toast(`机关已达上限 ${this.game.maxTowers} 座，请先铲除旧机关`);
+      return;
+    }
     const pop = $('tower-popover');
     const anchor = this.renderer.worldToScreen(pad.x, pad.y);
     pop.className = 'popover pop-build';

@@ -57,6 +57,9 @@ export interface CompileContext {
   currentPoints: number;
   diminishAfter: number;
   diminishFactor: number;
+  /** 机关攻击等级软上限阈值（超出部分按系数折算）。 */
+  atkDiminishAfter?: number;
+  atkDiminishFactor?: number;
   groupTowers?: Record<string, string>;
 }
 
@@ -150,6 +153,13 @@ export class ModifierCompiler {
       t.rangeAdd += out.global.rangeAdd;
       t.atkMul *= out.global.atkMul;
       out.towers[id] = t;
+    }
+
+    // 攻击等级软上限：超过阈值的部分按配置系数折算，避免无限模式线性膨胀
+    const atkCap = ctx.atkDiminishAfter ?? 20;
+    const atkFactor = ctx.atkDiminishFactor ?? 0.85;
+    for (const t of Object.values(out.towers)) {
+      if (t.atkLevel > atkCap) t.atkLevel = atkCap + (t.atkLevel - atkCap) * atkFactor;
     }
 
     out.activeTriggers = mods.filter((m) => m.kind === 'trigger' || m.kind === 'custom');

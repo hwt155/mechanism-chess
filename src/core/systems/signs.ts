@@ -53,7 +53,7 @@ export class SignSystem {
       if (!sign) break;
       used.add(sign.id);
       const attachGui = params.guiAll || params.rng() < 0.20;
-      const gui = attachGui ? this.pickGui(params.rng) : undefined;
+      const gui = attachGui ? this.pickGui(params.rng, expandBanned(params.bannedElements)) : undefined;
       const baseCost = params.freePremium && sign.quality === '橙' ? 0 : sign.cost;
       choices.push({
         sign,
@@ -71,6 +71,12 @@ export class SignSystem {
     if (sign.type === 'gui') return false;
     if (!sign.repeatable && params.ownedIds.has(sign.id)) return false;
     const banned = expandBanned(params.bannedElements);
+    // 分组签（组1~7）的 target 为 attackTower/elementTower，须按组号解析实际机关后判定元素禁用
+    const group = /（组(\d+)）/.exec(sign.name);
+    if (group) {
+      const towerId = this.registry.catalog.signs.meta.groupTowers?.[group[1]];
+      if (towerId && banned.has(towerId)) return false;
+    }
     if (sign.target && banned.has(sign.target)) return false;
     const tower = this.registry.towerById.get(sign.target ?? '');
     if (tower && tower.element !== 'none' && banned.has(tower.element)) return false;
@@ -99,9 +105,16 @@ export class SignSystem {
     return candidates[candidates.length - 1];
   }
 
-  /** 随机抽取一枚附带诡签。 */
-  private pickGui(rng: () => number): SignEntry | undefined {
-    const guis = this.registry.catalog.signs.signs.filter((s) => s.type === 'gui');
+  /** 随机抽取一枚附带诡签；禁用元素对应的「融解」负面签同样不入池。 */
+  private pickGui(rng: () => number, banned: Set<string>): SignEntry | undefined {
+    const guiElement: Record<string, string> = {
+      水: 'water', 火: 'fire', 冰: 'ice', 风: 'wind', 雷: 'thunder',
+    };
+    const guis = this.registry.catalog.signs.signs.filter((s) => {
+      if (s.type !== 'gui') return false;
+      const el = /融解·(水|火|冰|风|雷)/.exec(s.name)?.[1];
+      return !el || !guiElement[el] || !banned.has(guiElement[el]);
+    });
     return guis[Math.floor(rng() * guis.length)];
   }
 

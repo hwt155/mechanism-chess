@@ -1,4 +1,3 @@
-import { ProgressionStore } from './progression';
 import type { GameCore } from './game';
 
 /** 退出当前对局回到关卡选择界面（保留成长存档）。 */
@@ -79,7 +78,7 @@ export function finishGame(game: GameCore, result: 'win' | 'lose'): void {
   if (result === 'win') {
     if (!game.endless) {
       game.unlockedStage = Math.max(game.unlockedStage, Math.min(10, game.stage + 1));
-      game.addExp(150 + ProgressionStore.evaluateChallenges(game.stats));
+      game.addExp(game.evaluateChallenges());
     } else {
       game.endlessBest = Math.max(game.endlessBest, game.wave);
       game.addExp(game.wave * 10);
