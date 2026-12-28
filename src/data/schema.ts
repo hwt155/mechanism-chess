@@ -126,6 +126,12 @@ export interface EnemyEntry {
   healInterval?: number;
   healRatio?: number;
   boss?: boolean;
+  /** 首领档位：mini 为每 5 波小首领，major 为每 10 波大首领。 */
+  bossTier?: 'mini' | 'major';
+  /** 小首领复用的基础敌人原型 id，用于绘制。 */
+  visualOf?: string;
+  /** 漏怪时额外扣除的完整值。 */
+  leakDamage?: number;
   /** 击杀发放的局内灵签经验（不随波次强度放大）。 */
   signExp?: number;
   tags: string[];
@@ -188,9 +194,73 @@ export interface ShopEntry {
   limit: number;
 }
 
+/** 无限模式闭式强度曲线参数。 */
+export interface EndlessCurve {
+  alpha: number;
+  beta: number;
+  /** 预期每波新增灵签数（用于推导敌人强度追赶倍率）。 */
+  signPerWave: number;
+  /** 单枚灵签带来的等效输出增益（含攻击等级、精通、攻速与行为）。 */
+  signPowerPerPick: number;
+  /** 每波难度相对预期灵签成长的额外追赶系数，>1 保证后期越来越难。 */
+  difficultyFactor: number;
+  /** 前 N 波不叠乘灵签追赶项，使前期数值控制在几十上百。 */
+  growthGrace: number;
+  step: number;
+  stepEvery: number;
+  bossStep: number;
+  bossStepEvery: number;
+  countBase: number;
+  countPerWave: number;
+  countCap: number;
+  intervalBase: number;
+  intervalDecay: number;
+  intervalMin: number;
+  talentBase: number;
+  talentPerWaves: number;
+  talentCap: number;
+}
+
+/** 无限模式精英怪保底与档位权重参数。 */
+export interface EndlessEliteConfig {
+  every: number;
+  cap: number;
+  shareCap: number;
+  tier1: string[];
+  tier2: string[];
+  heavyStart: number;
+  heavyBase: number;
+  heavyStep: number;
+  heavyCap: number;
+}
+
+/** 无限模式双档首领与随机属性强化参数。 */
+export interface EndlessBossConfig {
+  miniEvery: number;
+  majorEvery: number;
+  chance: number;
+  spawnPhase: number;
+  miniPool: string[];
+  majorPool: string[];
+  shieldRatio: { mini: number; major: number };
+  augment: {
+    step: number;
+    maxLayers: number;
+    gradeAt: [number, number];
+    weights: Record<string, number>;
+    exclusive: string[][];
+    breakMiniMinWave: number;
+  };
+  killRecovery: { mini: number; major: number };
+  leakDamage: { mini: number; major: number };
+}
+
 export interface EndlessConfig {
   enabled: boolean;
   waveFormula: string;
+  curve: EndlessCurve;
+  elite: EndlessEliteConfig;
+  boss: EndlessBossConfig;
   softCaps: {
     towerAtkLevel: { diminishAfter: number; diminishFactor: number };
     signStacks: { diminishAfter: number; diminishFactor: number };

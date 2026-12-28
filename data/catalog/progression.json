@@ -48,8 +48,59 @@
     { "item": "摩拉×10000", "price": 8, "limit": 20 }
   ],
   "endlessMode预留": {
-    "enabled": false,
-    "waveFormula": "hp = baseHp * pow(growth, wave) * (1 + 0.02 * wave^1.35)",
+    "enabled": true,
+    "waveFormula": "已由 curve 闭式公式取代，保留原公式作为考据字段",
+    "curve": {
+      "alpha": 0.04,
+      "beta": 0.001,
+      "signPerWave": 1.8,
+      "signPowerPerPick": 0.06,
+      "difficultyFactor": 1.04,
+      "growthGrace": 5,
+      "step": 0.15,
+      "stepEvery": 10,
+      "bossStep": 0.05,
+      "bossStepEvery": 5,
+      "countBase": 10,
+      "countPerWave": 3,
+      "countCap": 120,
+      "intervalBase": 0.9,
+      "intervalDecay": 0.02,
+      "intervalMin": 0.28,
+      "talentBase": 2,
+      "talentPerWaves": 4,
+      "talentCap": 6
+    },
+    "elite": {
+      "every": 3,
+      "cap": 16,
+      "shareCap": 0.35,
+      "tier1": ["brute", "abyssMage"],
+      "tier2": ["ruinGuard", "ruinHunter"],
+      "heavyStart": 4,
+      "heavyBase": 0.15,
+      "heavyStep": 0.025,
+      "heavyCap": 0.55
+    },
+    "boss": {
+      "miniEvery": 5,
+      "majorEvery": 10,
+      "chance": 1,
+      "spawnPhase": 0.7,
+      "miniPool": ["miniBrute", "miniAbyssMage", "miniRuinGuard", "miniRuinHunter"],
+      "majorPool": ["bossCryo", "bossGeo", "bossElectro"],
+      "shieldRatio": { "mini": 0.4, "major": 0.5 },
+      "augment": {
+        "step": 10,
+        "maxLayers": 4,
+        "gradeAt": [15, 30],
+        "weights": { "hp": 25, "shield": 20, "def": 20, "speed": 15, "regen": 12, "break": 8 },
+        "exclusive": [["hp", "shield"]],
+        "breakMiniMinWave": 20
+      },
+      "killRecovery": { "mini": 1, "major": 2 },
+      "leakDamage": { "mini": 1, "major": 2 }
+    },
     "softCaps": {
       "towerAtkLevel": { "diminishAfter": 20, "diminishFactor": 0.85 },
       "signStacks": { "diminishAfter": 10, "diminishFactor": 0.80 },

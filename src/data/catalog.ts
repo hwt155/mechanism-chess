@@ -28,7 +28,7 @@ export function validateCatalog(data: Catalog = catalog): CatalogCheckResult {
     { name: '奇术机关', count: data.towers.towers.length, expected: 11 },
     { name: '地图', count: data.maps.maps.length, expected: 5 },
     { name: '棋局', count: data.maps.stages.length, expected: 10 },
-    { name: '敌人', count: data.enemies.enemies.length, expected: 10 },
+    { name: '敌人', count: data.enemies.enemies.length, expected: 14 },
     { name: '元素反应', count: data.reactions.reactions.length, expected: 7 },
     { name: '弈棋术等级', count: data.progression.progression.length, expected: 10 },
   ];
@@ -51,7 +51,18 @@ export function validateCatalog(data: Catalog = catalog): CatalogCheckResult {
   const towerIds = unique(data.towers.towers, '机关');
   const mapIds = unique(data.maps.maps, '地图');
   const enemyIds = unique(data.enemies.enemies, '敌人');
+  unique(data.enemies.talents, '天赋');
   unique(data.reactions.reactions, '反应');
+
+  for (const enemy of data.enemies.enemies) {
+    if (enemy.visualOf && !enemyIds.has(enemy.visualOf)) {
+      errors.push(`敌人 ${enemy.id} 引用了不存在的外形原型：${enemy.visualOf}`);
+    }
+  }
+  const endless = data.progression['endlessMode预留'];
+  for (const id of [...endless.boss.miniPool, ...endless.boss.majorPool, ...endless.elite.tier1, ...endless.elite.tier2]) {
+    if (!enemyIds.has(id)) errors.push(`无限模式敌人池引用了不存在的敌人：${id}`);
+  }
 
   for (const stage of data.maps.stages) {
     if (!mapIds.has(stage.map)) errors.push(`棋局 ${stage.stage} 引用了不存在的地图：${stage.map}`);

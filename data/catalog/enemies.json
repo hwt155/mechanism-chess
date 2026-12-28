@@ -23,7 +23,22 @@
     { "id": "def", "name": "坚甲", "desc": "防御力+20%", "mod": { "defAdd": 0.20 } },
     { "id": "break", "name": "破阵", "desc": "漏怪额外损失1点完整值", "mod": { "coreDamageAdd": 1 } },
     { "id": "shield", "name": "护盾强化", "desc": "护盾值+50%", "mod": { "shieldMul": 1.50 } },
-    { "id": "regen", "name": "再生", "desc": "每秒恢复1%生命", "mod": { "regenPerSec": 0.01 } }
+    { "id": "regen", "name": "再生", "desc": "每秒恢复1%生命", "mod": { "regenPerSec": 0.01 } },
+    { "id": "hp_light", "name": "生命提升·轻", "desc": "生命值+15%", "mod": { "hpMul": 1.15 } },
+    { "id": "hp_medium", "name": "生命提升·中", "desc": "生命值+25%", "mod": { "hpMul": 1.25 } },
+    { "id": "hp_heavy", "name": "生命提升·重", "desc": "生命值+35%", "mod": { "hpMul": 1.35 } },
+    { "id": "speed_light", "name": "疾行·轻", "desc": "移动速度+12%", "mod": { "speedMul": 1.12 } },
+    { "id": "speed_medium", "name": "疾行·中", "desc": "移动速度+20%", "mod": { "speedMul": 1.20 } },
+    { "id": "speed_heavy", "name": "疾行·重", "desc": "移动速度+28%", "mod": { "speedMul": 1.28 } },
+    { "id": "def_light", "name": "坚甲·轻", "desc": "防御力+12%", "mod": { "defAdd": 0.12 } },
+    { "id": "def_medium", "name": "坚甲·中", "desc": "防御力+20%", "mod": { "defAdd": 0.20 } },
+    { "id": "def_heavy", "name": "坚甲·重", "desc": "防御力+28%", "mod": { "defAdd": 0.28 } },
+    { "id": "shield_light", "name": "护盾强化·轻", "desc": "护盾值+30%", "mod": { "shieldMul": 1.30 } },
+    { "id": "shield_medium", "name": "护盾强化·中", "desc": "护盾值+50%", "mod": { "shieldMul": 1.50 } },
+    { "id": "shield_heavy", "name": "护盾强化·重", "desc": "护盾值+70%", "mod": { "shieldMul": 1.70 } },
+    { "id": "regen_light", "name": "再生·轻", "desc": "每秒恢复0.5%生命", "mod": { "regenPerSec": 0.005 } },
+    { "id": "regen_medium", "name": "再生·中", "desc": "每秒恢复0.75%生命", "mod": { "regenPerSec": 0.0075 } },
+    { "id": "regen_heavy", "name": "再生·重", "desc": "每秒恢复1%生命", "mod": { "regenPerSec": 0.01 } }
   ],
   "shieldWeakness": {
     "pyro": ["cryo", "geo"],
