@@ -91,7 +91,31 @@
   padding: 10px 12px; background: #fff5df; border: 2px solid #f0d7ac;
   border-radius: 12px; font-size: 13px; font-weight: 700; cursor: pointer;
 }
-.setting-row input[type="checkbox"] { width: 18px; height: 18px; accent-color: var(--green-deep); }
+.setting-row span { display: flex; flex-direction: column; gap: 2px; }
+.setting-row small { font-size: 11px; font-weight: 500; color: var(--wood-dark); opacity: 0.78; }
+/* 暖木主题胶囊开关：点击切换、按住滑块拖动跟手，按压变椭圆、松开或取消弹性复原 */
+.ios-switch {
+  appearance: none; -webkit-appearance: none;
+  position: relative; width: 46px; height: 26px; flex: 0 0 auto;
+  margin: 0; padding: 0; border: 2px solid #c9a06b; border-radius: 999px;
+  background: #e5d4b6; cursor: pointer; touch-action: none;
+  transition: background-color .24s ease, border-color .24s ease, transform .14s ease, filter .14s ease;
+}
+.ios-switch::after {
+  content: ""; position: absolute; top: 1px; left: 1px;
+  width: 20px; height: 20px; border-radius: 999px; background: var(--cream);
+  box-shadow: 0 2px 5px rgba(107,66,32,.28), 0 0 0 .5px rgba(107,66,32,.12);
+  transform: translateX(0);
+  transition: transform .28s cubic-bezier(.34,1.56,.64,1), width .18s ease;
+}
+.ios-switch:checked { background: var(--orange-deep); border-color: #c66d0b; }
+.ios-switch:checked::after { transform: translateX(20px); }
+.ios-switch.pressed { transform: scale(.96); filter: brightness(.96); }
+.ios-switch.pressed, .ios-switch.pressed::after { transition: none; }
+.ios-switch.pressed::after {
+  width: 27px; height: 20px; border-radius: 999px;
+  transform: translateX(var(--drag-x, 0px));
+}
 .setting-row.slider-row { cursor: default; }
 .setting-slider { display: flex; align-items: center; gap: 10px; flex: 0 0 auto; }
 .setting-slider input[type="range"] {
@@ -132,6 +156,7 @@
 }
 .icon-close:hover { filter: brightness(1.08); }
 .debug-row { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; margin-top: 7px; }
+.debug-switch { display: inline-flex; align-items: center; gap: 10px; cursor: pointer; }
 .debug-panel select { background: #fffdf6; color: var(--wood-dark); border-color: var(--wood-2); max-width: 240px; }
 .debug-panel .btn { background: linear-gradient(180deg, #fffdf6, #ffe9c2); color: var(--wood-dark); border-color: var(--wood-2); }
 .debug-panel .muted { color: var(--muted); }

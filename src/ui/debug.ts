@@ -1,6 +1,7 @@
 import type { GameCore } from '../core/game';
 import { resolveSignTarget } from '../core/systems/labels';
 import { $, type ScreenKind } from './constants';
+import { bindIosSwitch } from './controls';
 
 /** 调试面板对主界面的回调契约。 */
 export interface DebugHost {
@@ -34,7 +35,7 @@ export class DebugPanelController {
     const signs = this.game.catalog.signs.signs;
     const enemies = this.game.catalog.enemies.enemies;
     panel.innerHTML = `
-      <div class="debug-row"><label><input type="checkbox" id="dbg-unlock" ${this.game.debugUnlocked ? 'checked' : ''} /> 解锁全部机关与关卡</label></div>
+      <div class="debug-row"><label class="debug-switch"><span>解锁全部机关与关卡</span><input type="checkbox" class="ios-switch" id="dbg-unlock" ${this.game.debugUnlocked ? 'checked' : ''} /></label></div>
       <div class="debug-row">
         <span>弈棋术等级</span>
         <select id="dbg-level">${Array.from({ length: 10 }, (_, i) => `<option value="${i + 1}" ${this.game.level === i + 1 ? 'selected' : ''}>Lv.${i + 1}</option>`).join('')}</select>
@@ -58,6 +59,7 @@ export class DebugPanelController {
         <div class="debug-perf-title">性能埋点</div>
         <div id="perf-panel">等待首帧…</div>
       </div>`;
+    bindIosSwitch($('dbg-unlock') as HTMLInputElement);
     ($('dbg-unlock') as HTMLInputElement).addEventListener('change', (ev) => {
       this.game.setDebugUnlocked((ev.target as HTMLInputElement).checked);
       if (this.host.screen === 'stages') this.host.buildStageGrid();

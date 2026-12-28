@@ -9,6 +9,7 @@ import {
 import {
   codexItemsHtml, infoRowsHtml, resultModalHtml, signModalHtml,
 } from './templates';
+import { bindIosSwitch, bindSnapRange } from './controls';
 
 /** 弹窗控制器对主界面的回调契约。 */
 export interface ModalHost {
@@ -177,6 +178,9 @@ export class ModalController {
     </div>`;
     $('modal').classList.remove('hidden');
     $('modal-close').addEventListener('click', () => this.openPauseModal(false));
+    for (const id of ['enable-elements-toggle', 'show-hp-toggle', 'show-end-hp-toggle']) {
+      bindIosSwitch($(id) as HTMLInputElement);
+    }
     $('enable-elements-toggle').addEventListener('change', (ev) => {
       this.enableElements = (ev.target as HTMLInputElement).checked;
       this.game.setRules(rulesForElements(this.enableElements));
@@ -194,11 +198,12 @@ export class ModalController {
       this.renderer.setShowEndHp(this.showEndHp);
       try { localStorage.setItem(SHOW_END_HP_KEY, this.showEndHp ? '1' : '0'); } catch { /* 忽略 */ }
     });
-    $('fx-alpha-range').addEventListener('input', (ev) => {
-      this.fxAlpha = Number((ev.target as HTMLInputElement).value);
-      $('fx-alpha-value').textContent = `${this.fxAlpha}%`;
-      this.renderer.setFxAlpha(this.fxAlpha);
-      try { localStorage.setItem(FX_ALPHA_KEY, String(this.fxAlpha)); } catch { /* 忽略 */ }
+    bindSnapRange($('fx-alpha-range') as HTMLInputElement, (v) => {
+      if (v === this.fxAlpha) return;
+      this.fxAlpha = v;
+      $('fx-alpha-value').textContent = `${v}%`;
+      this.renderer.setFxAlpha(v);
+      try { localStorage.setItem(FX_ALPHA_KEY, String(v)); } catch { /* 忽略 */ }
     });
   }
 

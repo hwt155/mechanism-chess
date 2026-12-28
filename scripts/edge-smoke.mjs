@@ -327,8 +327,16 @@ try {
   '关闭元素开关即时恢复纯伤害并隐藏技能栏');
   assert((await page.locator('#show-hp-toggle').count()) === 1 && (await page.locator('#show-end-hp-toggle').count()) === 1,
     '显示血量设置位于设置弹窗中');
+  const switchStyle = await page.locator('#enable-elements-toggle').evaluate((el) => ({
+    radius: getComputedStyle(el).borderRadius, width: el.offsetWidth,
+  }));
+  assert(switchStyle.radius === '999px' && switchStyle.width === 46, '设置开关采用 iOS 胶囊样式');
   assert((await page.textContent('#fx-alpha-value')) === '100%' && (await page.locator('#fx-alpha-range').inputValue()) === '100',
     '战斗特效透明度默认 100，滑动条与右侧数值同步');
+  const rangeBox = await page.locator('#fx-alpha-range').boundingBox();
+  await page.mouse.click(rangeBox.x + 9 + (rangeBox.width - 18) * 0.73, rangeBox.y + rangeBox.height / 2);
+  assert(Number(await page.locator('#fx-alpha-range').inputValue()) % 5 === 0,
+    '直接点击进度滑块吸附到最近的 5 的倍数');
   await page.locator('#fx-alpha-range').fill('40');
   const fxAlpha = await page.evaluate(() => ({
     value: document.getElementById('fx-alpha-value').textContent,
