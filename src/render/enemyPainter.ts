@@ -28,6 +28,21 @@ export function drawEnemy(ctx: EnemyRenderContext, e: RuntimeEnemy, views: Map<n
   if (e.dotTimer > 0) {
     g.circle(e.x, e.y, r + 3).stroke({ width: 2, color: ELEMENT_COLOR[e.dotElement] ?? 0xff9a4d, alpha: 0.55 });
   }
+  if (e.allResDown > 0) {
+    g.circle(e.x, e.y, r + 6).stroke({ width: 1.6, color: 0x9befff, alpha: 0.75 });
+  }
+  if (e.anemoResStacks > 0) {
+    for (let k = 0; k < e.anemoResStacks; k++) {
+      const a = -Math.PI / 2 + k * 0.7;
+      g.arc(e.x, e.y, r + 7, a, a + 0.45).stroke({ width: 2, color: 0x6ee5b8, alpha: 0.85 });
+    }
+  }
+  for (const dot of e.fieldDots) {
+    const col = ELEMENT_COLOR[dot.element] ?? 0xffffff;
+    g.circle(e.x, e.y, r + 4).stroke({ width: 1.6, color: col, alpha: 0.7 });
+    g.circle(e.x - r - 3, e.y + 3, 2.6).fill({ color: col, alpha: 0.85 });
+    g.circle(e.x + r + 3, e.y - 3, 2.6).fill({ color: col, alpha: 0.85 });
+  }
   drawEnemyBody(g, e);
 
   if (e.shield && e.shield.hp > 0) {

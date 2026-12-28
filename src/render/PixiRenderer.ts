@@ -7,6 +7,7 @@ import { BoardPainter, type RenderContext, type TextOptions } from './boardPaint
 import { drawEnemy } from './enemyPainter';
 import { drawFocusLock } from './focusPainter';
 import { drawReactionShape } from './reactionShapes';
+import { drawEffect as drawCombatEffect, drawProjectile as drawCombatProjectile, drawTowerAura } from './combatFx';
 import { emptyCompilerStats, resolveSignTower } from './towerHelpers';
 import {
   ELEMENT_COLOR, ELEMENT_ICON_ID,
@@ -40,6 +41,8 @@ export class PixiRenderer implements RenderContext {
   private cachedStats: AggregateStats | null = null;
   showHp = true;
   showEndHp = true;
+  /** 战斗特效透明度（0~100），仅作用于弹道与命中/反应特效层。 */
+  fxAlpha = 100;
   private safeTop = 0;
   private safeBottom = 0;
   private safeLeft = 0;
@@ -87,6 +90,11 @@ export class PixiRenderer implements RenderContext {
   resize(): void { this.fit(); }
   setShowHp(v: boolean): void { this.showHp = v; }
   setShowEndHp(v: boolean): void { this.showEndHp = v; }
+  /** 设置战斗特效透明度（0~100），同步作用于弹道与命中特效层。 */
+  setFxAlpha(v: number): void {
+    this.fxAlpha = Math.max(0, Math.min(100, Math.round(v)));
+    this.fxLayer.alpha = this.fxAlpha / 100;
+  }
 
   /** 预留顶部状态栏与左侧灵签经验条安全区，避免 HUD 遮挡棋盘安置点。 */
   setSafeInsets(top: number, bottom: number, left = 0): void {
@@ -228,10 +236,21 @@ export class PixiRenderer implements RenderContext {
     g.circle(t.x, t.y, 18).fill(0xfff6dc).stroke({ width: 2.6, color: 0x8c5a2b });
     g.circle(t.x, t.y, 14).stroke({ width: 1.2, color, alpha: 0.65 });
     if (def.rotatable) {
-      g.moveTo(t.x + Math.cos(t.rotation) * 13, t.y + Math.sin(t.rotation) * 13)
-        .lineTo(t.x + Math.cos(t.rotation) * 24, t.y + Math.sin(t.rotation) * 24)
-        .stroke({ width: 2.5, color: 0xf2d06b, alpha: 0.95 });
+      const dx = Math.cos(t.rotation);
+      const dy = Math.sin(t.rotation);
+      const px = -dy;
+      const py = dx;
+      g.moveTo(t.x + dx * 13, t.y + dy * 13)
+        .lineTo(t.x + dx * 24, t.y + dy * 24)
+        .stroke({ width: 2.8, color: 0xf2d06b, alpha: 0.98 });
+      g.poly([
+        t.x + dx * 27, t.y + dy * 27,
+        t.x + dx * 19 + px * 4.5, t.y + dy * 19 + py * 4.5,
+        t.x + dx * 19 - px * 4.5, t.y + dy * 19 - py * 4.5,
+      ]).fill({ color: 0xfff4c4, alpha: 0.95 }).stroke({ width: 1.2, color: 0x8c5a2b });
     }
+    // 善利/玄名常驻法阵、可旋转机关朝向扇面与蓄力状态
+    drawTowerAura(g, t, def, this.elapsed, computeTowerRange(def, this.compilerStats()));
     this.towerLayer.addChild(g);
     this.sprite(this.towerTextures.get(t.defId), t.x, t.y, 36, 1, this.towerLayer);
     const buffCount = snap.selectedSigns.filter((s) => {
@@ -266,11 +285,7 @@ export class PixiRenderer implements RenderContext {
 
   private drawProjectile(p: GameSnapshot['projectiles'][number]): void {
     const g = this.acquire();
-    const col = ELEMENT_COLOR[p.element] ?? 0xffffff;
-    const ang = Math.atan2(p.vy, p.vx);
-    g.moveTo(p.x - Math.cos(ang) * 10, p.y - Math.sin(ang) * 10)
-      .lineTo(p.x, p.y).stroke({ width: p.kind === 'arrow' ? 1.6 : 3, color: col, alpha: 0.45 });
-    g.circle(p.x, p.y, p.kind === 'arrow' ? 2.8 : 4.2).fill(0xffffff).stroke({ width: 1.5, color: col });
+    drawCombatProjectile(g, p, ELEMENT_COLOR[p.element] ?? 0xffffff, this.elapsed);
     this.fxLayer.addChild(g);
   }
 
@@ -282,18 +297,20 @@ export class PixiRenderer implements RenderContext {
     const g = this.acquire();
 
     if (fx.kind === 'skill') {
-      // 生效边界严格等于 fx.radius（与实际命中半径、选中预览共用同一数值）
+      // 生效边界严格等于 fx.radius（与实际命中半径、选中预览共用同一数值），用旋转符瓣替代靶心圆
       const r = fx.radius;
-      g.circle(fx.x, fx.y, r).fill({ color: col, alpha: alpha * 0.12 })
-        .stroke({ width: 2.4, color: col, alpha: alpha * 0.95 });
-      g.circle(fx.x, fx.y, r * 0.72).stroke({ width: 1.2, color: 0xfff4d6, alpha: alpha * 0.6 });
-      const ripple = r * (0.25 + 0.6 * (1 - alpha));
-      g.circle(fx.x, fx.y, ripple).stroke({ width: 1.6, color: 0xffffff, alpha: alpha * 0.55 });
-      for (let k = 0; k < 8; k++) {
-        const ang = k * Math.PI / 4 + this.elapsed * 0.4;
-        g.moveTo(fx.x + Math.cos(ang) * r * 0.55, fx.y + Math.sin(ang) * r * 0.55)
-          .lineTo(fx.x + Math.cos(ang) * r, fx.y + Math.sin(ang) * r)
-          .stroke({ width: 1.8, color: col, alpha: alpha * 0.8 });
+      const rot = this.elapsed * 0.9;
+      g.circle(fx.x, fx.y, r).fill({ color: col, alpha: alpha * 0.1 });
+      for (let k = 0; k < 6; k++) {
+        const ang = rot + k * Math.PI / 3;
+        g.arc(fx.x, fx.y, r, ang, ang + 0.55)
+          .stroke({ width: 3, color: col, alpha: alpha * 0.9 });
+        g.arc(fx.x, fx.y, r * 0.72, ang + 0.25, ang + 0.75)
+          .stroke({ width: 1.6, color: 0xfff4d6, alpha: alpha * 0.65 });
+        const gx = fx.x + Math.cos(ang) * r;
+        const gy = fx.y + Math.sin(ang) * r;
+        g.poly([gx, gy - 4, gx + 4, gy, gx, gy + 4, gx - 4, gy])
+          .fill({ color: 0xfff4d6, alpha: alpha * 0.9 });
       }
       this.fxLayer.addChild(g);
       this.sprite(this.elementTextures.get(ELEMENT_ICON_ID[fx.element] ?? ''), fx.x, fx.y, 32, alpha * 0.95);
@@ -318,17 +335,19 @@ export class PixiRenderer implements RenderContext {
     }
 
     if (fx.kind === 'text') {
+      const isPoints = fx.element === 'points';
       this.text(fx.label ?? '', fx.x, fx.y - (1 - alpha) * 20, {
-        size: 12, fill: col, stroke: 0x141a29, strokeWidth: 2, alpha,
+        size: isPoints ? 14 : 12,
+        fill: isPoints ? 0xfff4c4 : col,
+        stroke: isPoints ? 0x8a5a16 : 0x141a29,
+        strokeWidth: isPoints ? 3 : 2,
+        shadow: isPoints ? 0xffd166 : undefined,
+        alpha,
       });
       return;
     }
 
-    const r = Math.max(6, fx.radius * (1.2 - alpha * 0.55));
-    g.circle(fx.x, fx.y, r).stroke({ width: fx.kind === 'hit' ? 1.4 : 2, color: col, alpha: alpha * 0.85 });
-    if (fx.kind === 'explosion' || fx.kind === 'aura' || fx.kind === 'hit') {
-      g.circle(fx.x, fx.y, r * 0.7).fill({ color: col, alpha: alpha * 0.22 });
-    }
+    drawCombatEffect(g, fx, col, alpha, this.elapsed);
     this.fxLayer.addChild(g);
   }
 

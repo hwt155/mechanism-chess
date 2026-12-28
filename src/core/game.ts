@@ -363,13 +363,23 @@ export class GameCore implements TowerState, SignFlowState, DebugHost {
     this.stats.kills++;
     if (!this.disableNextRoundPoints) {
       const collectAward = this.collectKillAward(e);
-      const gain = Math.round(e.points * this.compiler.stats.global.killPointsMul) + collectAward;
+      // 集中机关：被标记敌人击杀额外 +25 点
+      const markAward = e.markTimer > 0 && this.compiler.stats.towers.bow?.behaviors?.has('markTarget') ? 25 : 0;
+      const gain = Math.round(e.points * this.compiler.stats.global.killPointsMul) + collectAward + markAward;
       this.points += gain;
       this.stats.pointsEarned += gain;
       if (collectAward > 0) {
+        const collector = this.towers
+          .filter((t) => t.defId === 'collect' && Math.hypot(t.x - e.x, t.y - e.y) <= towerRange(this, 'collect'))
+          .sort((a, b) => Math.hypot(a.x - e.x, a.y - e.y) - Math.hypot(b.x - e.x, b.y - e.y))[0];
         this.effects.push({
-          id: this.nextId(), kind: 'text', x: e.x, y: e.y - 22, radius: 0,
-          ttl: 0.8, maxTtl: 0.8, element: 'points', label: `+${collectAward}`,
+          id: this.nextId(), kind: 'collect', x: e.x, y: e.y,
+          x2: collector?.x, y2: collector?.y, radius: 18,
+          ttl: 0.7, maxTtl: 0.7, element: 'collect', upgraded: true,
+        });
+        this.effects.push({
+          id: this.nextId(), kind: 'text', x: e.x, y: e.y - 26, radius: 0,
+          ttl: 0.9, maxTtl: 0.9, element: 'points', label: `+${collectAward}`,
         });
       }
     }
