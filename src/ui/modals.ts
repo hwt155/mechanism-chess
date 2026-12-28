@@ -1,7 +1,7 @@
 import type { GameCore } from '../core/game';
 import type { FixedStepLoop } from '../core/loop';
 import type { PixiRenderer } from '../render/PixiRenderer';
-import { CLOSE_ICON, SHOW_END_HP_KEY, SHOW_HP_KEY, $, type ModalKind, type ScreenKind } from './constants';
+import { CLOSE_ICON, FX_ALPHA_KEY, SHOW_END_HP_KEY, SHOW_HP_KEY, $, type ModalKind, type ScreenKind } from './constants';
 import {
   codexItemsHtml, infoRowsHtml, resultModalHtml, signModalHtml,
 } from './templates';
@@ -22,6 +22,8 @@ export class ModalController {
   modal: ModalKind = 'none';
   showHp = true;
   showEndHp = true;
+  /** 战斗特效透明度（0~100，默认 100）。 */
+  fxAlpha = 100;
   private codexFromPause = false;
 
   constructor(
@@ -33,9 +35,13 @@ export class ModalController {
     try {
       this.showHp = localStorage.getItem(SHOW_HP_KEY) !== '0';
       this.showEndHp = localStorage.getItem(SHOW_END_HP_KEY) !== '0';
+      const saved = localStorage.getItem(FX_ALPHA_KEY);
+      const raw = saved === null || saved === '' ? NaN : Number(saved);
+      if (Number.isFinite(raw) && raw >= 0 && raw <= 100) this.fxAlpha = Math.round(raw);
     } catch { /* 忽略隐私模式 */ }
     this.renderer.setShowHp(this.showHp);
     this.renderer.setShowEndHp(this.showEndHp);
+    this.renderer.setFxAlpha(this.fxAlpha);
   }
 
   /** 隐藏当前弹窗。 */
@@ -127,13 +133,18 @@ export class ModalController {
         <div class="settings-list">
           <label class="setting-row"><span>显示敌人血量与护盾数值</span><input type="checkbox" id="show-hp-toggle" ${this.showHp ? 'checked' : ''} /></label>
           <label class="setting-row"><span>显示地图终点完整值</span><input type="checkbox" id="show-end-hp-toggle" ${this.showEndHp ? 'checked' : ''} /></label>
+          <div class="setting-row slider-row">
+            <span>战斗特效透明度</span>
+            <div class="setting-slider">
+              <input type="range" id="fx-alpha-range" min="0" max="100" step="1" value="${this.fxAlpha}" />
+              <output id="fx-alpha-value">${this.fxAlpha}%</output>
+            </div>
+          </div>
         </div>
-        <div class="modal-actions"><button class="btn primary" id="settings-back">返回</button></div>
       </div>
     </div>`;
     $('modal').classList.remove('hidden');
     $('modal-close').addEventListener('click', () => this.openPauseModal(false));
-    $('settings-back').addEventListener('click', () => this.openPauseModal(false));
     $('show-hp-toggle').addEventListener('change', (ev) => {
       this.showHp = (ev.target as HTMLInputElement).checked;
       this.renderer.setShowHp(this.showHp);
@@ -143,6 +154,12 @@ export class ModalController {
       this.showEndHp = (ev.target as HTMLInputElement).checked;
       this.renderer.setShowEndHp(this.showEndHp);
       try { localStorage.setItem(SHOW_END_HP_KEY, this.showEndHp ? '1' : '0'); } catch { /* 忽略 */ }
+    });
+    $('fx-alpha-range').addEventListener('input', (ev) => {
+      this.fxAlpha = Number((ev.target as HTMLInputElement).value);
+      $('fx-alpha-value').textContent = `${this.fxAlpha}%`;
+      this.renderer.setFxAlpha(this.fxAlpha);
+      try { localStorage.setItem(FX_ALPHA_KEY, String(this.fxAlpha)); } catch { /* 忽略 */ }
     });
   }
 

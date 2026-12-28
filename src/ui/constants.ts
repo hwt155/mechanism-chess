@@ -11,6 +11,7 @@ export const elementIcon = (id: string) => `/assets/official/sprites/element-${i
 export const CLOSE_ICON = '<button class="modal-close" id="modal-close" aria-label="关闭" title="关闭">✕</button>';
 export const SHOW_HP_KEY = 'jgqt_show_hp_v1';
 export const SHOW_END_HP_KEY = 'jgqt_show_end_hp_v1';
+export const FX_ALPHA_KEY = 'jgqt_fx_alpha_v1';
 export const SPEEDS = [0.5, 1, 1.5, 2, 3];
 
 export const SKILLS = [
