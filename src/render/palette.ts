@@ -3,7 +3,7 @@ export const ELEMENT_COLOR: Record<string, number> = {
   hydro: 0x3898ff, pyro: 0xff6b3d, cryo: 0x7fe3ff, electro: 0xb07bff,
   anemo: 0x5fe0b0, geo: 0xe6b84c, physical: 0xd8dee9, none: 0x8fa9e8,
   water: 0x3898ff, fire: 0xff6b3d, ice: 0x7fe3ff, thunder: 0xb07bff,
-  wind: 0x5fe0b0, bow: 0xd8dee9, shield: 0xffd166, points: 0xffd166,
+  wind: 0x5fe0b0, bow: 0xd8dee9, shield: 0xffd166, points: 0xffd166, recovery: 0x79cc4b,
   vaporize: 0xff9a4d, melt: 0xffc98a, overload: 0xff7a3d,
   electroCharged: 0x9ad8ff, superconduct: 0xb39bff, freeze: 0x8ee8ff, swirl: 0x78e6c0,
 };

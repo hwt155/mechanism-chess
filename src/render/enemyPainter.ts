@@ -45,6 +45,11 @@ export function drawEnemy(ctx: EnemyRenderContext, e: RuntimeEnemy, views: Map<n
   }
   drawEnemyBody(g, e);
 
+  if (e.bossTier) {
+    const major = e.bossTier === 'major';
+    g.circle(e.x, e.y, r + (major ? 11 : 8))
+      .stroke({ width: major ? 3 : 2, color: major ? 0xffb347 : 0xffd166, alpha: 0.92 });
+  }
   if (e.shield && e.shield.hp > 0) {
     const sc = ELEMENT_COLOR[e.shield.element] ?? 0xffd166;
     const ratio = Math.max(0, e.shield.hp / e.shield.maxHp);
@@ -58,13 +63,16 @@ export function drawEnemy(ctx: EnemyRenderContext, e: RuntimeEnemy, views: Map<n
   }
   ctx.enemyLayer.addChild(g);
 
-  const w = Math.max(28, r * 2.7);
+  const tier = e.bossTier;
+  const w = tier ? Math.max(54, r * 3.4) : Math.max(28, r * 2.7);
   const barY = e.y - r - (e.shield ? 24 : 14);
   const hpRatio = Math.max(0, e.hp / e.maxHp);
 
   const hb = ctx.acquire();
-  hb.roundRect(e.x - w / 2 - 1, barY - 1, w + 2, 6, 3).fill(0x4a3119).stroke({ width: 1, color: 0xfff6dc, alpha: 0.95 });
-  hb.roundRect(e.x - w / 2, barY, w * hpRatio, 4, 2).fill(hpRatio > 0.4 ? 0x79cc4b : 0xef6b62);
+  hb.roundRect(e.x - w / 2 - 1, barY - 1, w + 2, tier ? 9 : 6, 3)
+    .fill(0x4a3119)
+    .stroke({ width: tier ? 1.6 : 1, color: tier === 'major' ? 0xffb347 : 0xfff6dc, alpha: 0.95 });
+  hb.roundRect(e.x - w / 2, barY, w * hpRatio, tier ? 7 : 4, 2).fill(hpRatio > 0.4 ? 0x79cc4b : 0xef6b62);
   if (e.shield && e.shield.hp > 0) {
     const sc = ELEMENT_COLOR[e.shield.element] ?? 0xffd166;
     const sr = Math.max(0, e.shield.hp / e.shield.maxHp);
@@ -72,6 +80,12 @@ export function drawEnemy(ctx: EnemyRenderContext, e: RuntimeEnemy, views: Map<n
     hb.roundRect(e.x - w / 2, barY + 6, w * sr, 3, 1.5).fill(sc);
   }
   ctx.enemyLayer.addChild(hb);
+
+  if (tier) {
+    ctx.text(tier === 'major' ? '大首领' : '小首领', e.x, barY - 20, {
+      size: 10, fill: tier === 'major' ? 0xffd166 : 0xfff0c4, stroke: 0x4a3119, strokeWidth: 2,
+    });
+  }
 
   if (ctx.showHp) {
     ctx.text(`${Math.ceil(Math.max(0, e.hp))}`, e.x, barY - 7, { size: 9, fill: 0xffffff, stroke: 0x4a3119, strokeWidth: 2 });

@@ -8,7 +8,7 @@ export function drawEnemyBody(g: Graphics, e: RuntimeEnemy): void {
   g.ellipse(x, y + r * 0.82, r * 1.02, r * 0.38).fill({ color: 0x080c16, alpha: 0.45 });
   const shieldCol = e.shield ? (ELEMENT_COLOR[e.shield.element] ?? 0xffd166) : 0;
 
-  switch (e.defId) {
+  switch (e.visualOf ?? e.defId) {
     case 'hillichurl': {
       g.poly([x - r * 0.75, y - r * 0.3, x - r * 1.05, y - r * 1.15, x - r * 0.3, y - r * 0.7])
         .fill(0xe7dfd2).stroke({ width: 1, color: 0x6d5b48 });

@@ -284,7 +284,16 @@ export class GameCore implements TowerState, SignFlowState, DebugHost {
     this.roundTime = 0;
     this.phase = 'battle';
     this.emit({ type: 'phase', text: 'battle' });
+    const bossSpawn = this.pendingSpawns.find((s) => s.bossTier);
+    if (bossSpawn) {
+      const name = this.registry.enemyById.get(bossSpawn.enemyId)?.name ?? bossSpawn.enemyId;
+      const label = bossSpawn.bossTier === 'major' ? '大首领' : '小首领';
+      this.emit({ type: 'message', text: `第 ${this.wave} 波 · ${label}：${name}` });
+    }
   }
+
+  /** 当前波次待刷怪时间表（只读，供调试与强度模拟读取）。 */
+  get roundSpawns(): readonly (SpawnRequest & { at: number })[] { return this.pendingSpawns; }
 
   /** 清理波次结束后的残留特效、弹道与集火锁定。 */
   clearTransient(): void {
@@ -415,6 +424,17 @@ export class GameCore implements TowerState, SignFlowState, DebugHost {
       }
     }
     this.emit({ type: 'kill', x: e.x, y: e.y, value: e.points });
+    if (this.endless && e.bossTier) {
+      const recovery = this.catalog.progression['endlessMode预留'].boss.killRecovery[e.bossTier];
+      if (recovery > 0 && this.coreHp < this.maxCoreHp) {
+        const healed = Math.min(recovery, this.maxCoreHp - this.coreHp);
+        this.coreHp += healed;
+        this.effects.push({
+          id: this.nextId(), kind: 'text', x: e.x, y: e.y - 42, radius: 0,
+          ttl: 1.0, maxTtl: 1.0, element: 'recovery', label: `阵枢 +${healed}`,
+        });
+      }
+    }
     this.addSignXp(e.signExp);
     if (this.focusEnemyId === e.id) this.setFocusEnemy(null);
   }
