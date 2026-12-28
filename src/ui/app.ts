@@ -388,11 +388,11 @@ export class AppUI implements ModalHost, DebugHost {
     const stage = g.registry.stageByNo.get(g.stage);
     const map = g.registry.mapById.get(stage?.map ?? '');
     $('phase-badge').textContent = phaseName[g.phase];
-    $('hud-stage').textContent = g.endless ? '肉鸽无限' : `第${g.stage}局 · ${map?.name ?? ''}`;
+    $('hud-stage').textContent = g.endless ? '无限模式' : `第${g.stage}局 · ${map?.name ?? ''}`;
     $('hud-level').textContent = `Lv.${g.level}`;
     $('hud-points').textContent = g.phase === 'menu' ? '--' : String(g.points);
     $('hud-round').textContent = g.phase === 'menu' ? '第 - 轮'
-      : g.endless ? `无限第 ${g.wave} 波` : `第 ${g.round}/${g.totalRounds} 轮`;
+      : g.endless ? `无限模式 · 第 ${g.wave} 波` : `第 ${g.round}/${g.totalRounds} 轮`;
     $('btn-round').classList.toggle('hidden', g.phase !== 'prep');
     $('focus-badge').classList.toggle('hidden', g.focusEnemyId === null);
     $('btn-speed').textContent = `${this.speed}×`;

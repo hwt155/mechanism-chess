@@ -30,7 +30,7 @@ export function miniMapSvg(catalog: Catalog, mapId: string, mirror: boolean): st
   </svg>`;
 }
 
-/** 生成 10 局 + 肉鸽无限模式的选关卡片 HTML。 */
+/** 生成 10 局 + 无限模式的选关卡片 HTML。 */
 export function stageCardsHtml(game: GameCore): string {
   const stages = game.catalog.maps.stages;
   const enemyName = (id?: string) => game.registry.enemyById.get(id ?? '')?.name ?? '';
@@ -51,7 +51,7 @@ export function stageCardsHtml(game: GameCore): string {
     </div>`;
   });
   cards.push(`<div class="stage-card endless" data-endless="1">
-    <div class="stage-card-head"><b>肉鸽无限模式</b><span>无尽波次</span></div>
+    <div class="stage-card-head"><b>无限模式</b><span>无限波次</span></div>
     ${miniMapSvg(game.catalog, 'zhenxianqiao', false)}
     <div class="stage-card-desc">敌人强度随波次持续成长，灵妙签无限叠加，挑战最高波次纪录。</div>
     <div class="stage-card-meta">
@@ -59,7 +59,7 @@ export function stageCardsHtml(game: GameCore): string {
       <span class="stage-chip">软上限保护</span>
       <span class="stage-chip boss">最高 ${game.endlessBest} 波</span>
     </div>
-    <div class="stage-card-cta"><span>点击开始无尽挑战</span><span>→</span></div>
+    <div class="stage-card-cta"><span>点击开始无限模式</span><span>→</span></div>
   </div>`);
   return cards.join('');
 }
@@ -70,7 +70,7 @@ export function infoRowsHtml(game: GameCore): string {
   const stage = g.registry.stageByNo.get(g.stage);
   const map = g.registry.mapById.get(stage?.map ?? '');
   return `<div class="info-block">
-    <div class="row"><span>棋阵</span><span>${g.endless ? '肉鸽无限' : `第${g.stage}局 · ${map?.name}`}</span></div>
+    <div class="row"><span>棋阵</span><span>${g.endless ? '无限模式' : `第${g.stage}局 · ${map?.name}`}</span></div>
     <div class="row"><span>轮次</span><span>${g.endless ? `第 ${g.wave} 波` : `第 ${g.round}/${g.totalRounds} 轮`}</span></div>
     <div class="row"><span>完整值</span><span>${g.coreHp}/${g.maxCoreHp}</span></div>
     <div class="row"><span>奇术点</span><span>${g.points}</span></div>

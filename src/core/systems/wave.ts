@@ -11,7 +11,7 @@ export interface WaveParams {
   rng: () => number;
 }
 
-/** 波次生成器：剧情 10 局按 stage 配置，肉鸽无限模式按 progression.json 公式外推。 */
+/** 波次生成器：剧情 10 局按 stage 配置，无限模式按 progression.json 公式外推。 */
 export class WaveSystem {
   constructor(private readonly registry: Registry) {}
 
