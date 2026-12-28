@@ -204,6 +204,8 @@ export interface TowerAggregate {
   atkMul: number;
   behavior?: string;
   behaviors?: Set<string>;
+  /** 行为叠层计数（同名行为签被重复选取的次数），用于击退强度等随叠层变化的效果。 */
+  behaviorStacks?: Record<string, number>;
   auraBonus: number;
 }
 

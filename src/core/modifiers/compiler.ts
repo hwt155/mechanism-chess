@@ -159,6 +159,14 @@ export class ModifierCompiler {
   }
 }
 
+/** 记录机关行为并累加同名行为的叠层次数。 */
+function addBehavior(target: TowerAggregate & { behaviors?: Set<string> }, name: string): void {
+  target.behaviors ??= new Set<string>();
+  target.behaviors.add(name);
+  target.behaviorStacks ??= {};
+  target.behaviorStacks[name] = (target.behaviorStacks[name] ?? 0) + 1;
+}
+
 /** 将单条 Modifier 应用到聚合统计（response/经济/抽签/行为等分类）。 */
 function applyModifier(stats: AggregateStats, m: Modifier, ctx: CompileContext): void {
   const v = m.value ?? 0;
@@ -205,9 +213,8 @@ function applyModifier(stats: AggregateStats, m: Modifier, ctx: CompileContext):
   }
   if (m.kind === 'behavior') {
     const behaviors = targetObj as TowerAggregate & { behaviors?: Set<string> };
-    behaviors.behaviors ??= new Set<string>();
-    if (m.data?.behavior) behaviors.behaviors.add(String(m.data.behavior));
-    else if (m.stat?.startsWith('behavior:')) behaviors.behaviors.add(m.stat.slice(9));
+    if (m.data?.behavior) addBehavior(behaviors, String(m.data.behavior));
+    else if (m.stat?.startsWith('behavior:')) addBehavior(behaviors, m.stat.slice(9));
     return;
   }
 
@@ -226,9 +233,7 @@ function applyModifier(stats: AggregateStats, m: Modifier, ctx: CompileContext):
       if (m.stat?.startsWith('behavior:')) {
         const id = m.target ?? 'all';
         const t = stats.towers[id] ?? (stats.towers[id] = emptyTower());
-        const behaviors = t as TowerAggregate & { behaviors?: Set<string> };
-        behaviors.behaviors ??= new Set<string>();
-        behaviors.behaviors.add(m.stat.slice(9));
+        addBehavior(t as TowerAggregate & { behaviors?: Set<string> }, m.stat.slice(9));
       }
       break;
   }

@@ -340,13 +340,31 @@ export class GameCore implements TowerState, SignFlowState, DebugHost {
   /** 供调试清场调用，清空待刷怪队列。 */
   clearPendingSpawns(): void { this.pendingSpawns = []; }
 
-  /** 击杀结算：累计击杀数并按杀敌倍率发放奇术点。 */
+  /** 善利击杀回点：死亡瞬间坐标落在任意存活善利光环内即发放一次，多座不叠加。 */
+  private collectKillAward(e: RuntimeEnemy): number {
+    const def = this.registry.towerById.get('collect');
+    const base = def?.pointsOnKill ?? def?.auraPoints ?? 0;
+    if (!def || !base) return 0;
+    const range = towerRange(this, 'collect');
+    const covered = this.towers.some((t) => t.defId === 'collect'
+      && Math.hypot(t.x - e.x, t.y - e.y) <= range);
+    return covered ? base + this.compiler.stats.global.collectBonus : 0;
+  }
+
+  /** 击杀结算：累计击杀数、发放奇术点（含善利回点）与灵签经验。 */
   onKill(e: RuntimeEnemy): void {
     this.stats.kills++;
     if (!this.disableNextRoundPoints) {
-      const gain = Math.round(e.points * this.compiler.stats.global.killPointsMul);
+      const collectAward = this.collectKillAward(e);
+      const gain = Math.round(e.points * this.compiler.stats.global.killPointsMul) + collectAward;
       this.points += gain;
       this.stats.pointsEarned += gain;
+      if (collectAward > 0) {
+        this.effects.push({
+          id: this.nextId(), kind: 'text', x: e.x, y: e.y - 22, radius: 0,
+          ttl: 0.8, maxTtl: 0.8, element: 'points', label: `+${collectAward}`,
+        });
+      }
     }
     this.emit({ type: 'kill', x: e.x, y: e.y, value: e.points });
     this.addSignXp(e.signExp);

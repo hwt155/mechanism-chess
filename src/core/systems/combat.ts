@@ -1,7 +1,7 @@
 import type { Catalog, TowerEntry } from '../../data/schema';
 import type {
   AggregateStats, GameEvent, RuntimeEffect, RuntimeEnemy,
-  RuntimeProjectile, RuntimeTower, ShieldState,
+  RuntimeProjectile, RuntimeTower, ShieldState, TowerAggregate,
 } from '../types';
 import { SpatialHash } from './spatialHash';
 import { ReactionSystem } from './reactions';
@@ -41,6 +41,7 @@ export class CombatSystem {
   readonly enemyHash = new SpatialHash<RuntimeEnemy>(80);
   readonly reaction: ReactionSystem;
   private queryBuf: RuntimeEnemy[] = [];
+  private knockbackBuf: RuntimeEnemy[] = [];
   private attackBase: number;
   private triggerSet = new Set<string>();
 
@@ -143,6 +144,8 @@ export class CombatSystem {
       if (behaviors.has('godThunder') && near.length === 1) dmg *= 2.5;
       if (behaviors.has('fireRain')) dmg *= 1.25;
 
+      if (def.projectile === 'fan') this.applyWindKnockback(t, def, agg, ctx);
+
       if (def.projectile === 'projectile' || def.projectile === 'fan') {
         const angle = def.rotatable ? t.rotation : t.facing;
         const speed = def.id === 'bow' ? 520 : def.id === 'ice' ? 420 : 320;
@@ -163,6 +166,37 @@ export class CombatSystem {
         if (second) this.applyHit(second, dmg * 0.8, def.element, agg.masteryLevel, 0, ctx);
       }
     }
+  }
+
+  /** 风住尘香开火时对朝向扇面内敌人沿路径击退；冻结/禁锢免疫，BOSS 减半。 */
+  private applyWindKnockback(
+    t: RuntimeTower, def: TowerEntry, agg: TowerAggregate, ctx: CombatContext,
+  ): void {
+    const angle = def.rotatable ? t.rotation : t.facing;
+    const halfAngle = 0.45; // 与 fan 弹道 fanAngle=0.9 对应的半角
+    const range = computeTowerRange(def, ctx.stats);
+    const stacks = agg.behaviorStacks?.windBlade ?? 0;
+    const knockback = Math.min(
+      def.knockbackCap ?? 36,
+      (def.knockbackPx ?? 18) + (def.knockbackStep ?? 4) * stacks,
+    );
+    const near = this.enemyHash.query(t.x, t.y, range, this.knockbackBuf).slice();
+    let moved = false;
+    for (const e of near) {
+      if (e.frozenTimer > 0 || e.bindTimer > 0) continue;
+      const dx = e.x - t.x;
+      const dy = e.y - t.y;
+      const len = Math.hypot(dx, dy);
+      if (len < 1 || len > range) continue;
+      const dir = Math.atan2(dy, dx) - angle;
+      const diff = Math.atan2(Math.sin(dir), Math.cos(dir));
+      if (Math.abs(diff) > halfAngle) continue;
+      const dist = e.boss ? knockback * 0.5 : knockback;
+      e.progress = Math.max(0, e.progress - dist);
+      advanceAlongPath(e, -dist, ctx);
+      moved = true;
+    }
+    if (moved) this.enemyHash.rebuild(ctx.enemies);
   }
 
   /** 灵签周期行为：元素环、冰雾、落雷、目标标记、蓄力。 */

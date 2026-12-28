@@ -60,7 +60,16 @@ export interface TowerEntry {
   projectile: TowerProjectile;
   splash?: number;
   auraSlow?: number;
+  /** 兼容旧表字段；击杀回点以 pointsOnKill 为准。 */
   auraPoints?: number;
+  /** 善利范围内敌人被击败时额外发放的奇术点（不叠加）。 */
+  pointsOnKill?: number;
+  /** 风机关开火时扇面击退基础距离（像素）。 */
+  knockbackPx?: number;
+  /** 每叠风刃强化增加的击退距离（像素）。 */
+  knockbackStep?: number;
+  /** 风机关击退距离上限（像素）。 */
+  knockbackCap?: number;
   auraAtkBonus?: number;
   bindDuration?: number;
   stackable?: boolean;
