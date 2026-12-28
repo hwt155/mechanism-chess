@@ -8,8 +8,12 @@ export interface SkillHost extends CombatHost {
   skillCooldowns: Record<string, number>;
 }
 
-/** 选中或取消选中主动元素战技。 */
+/** 选中或取消选中主动元素战技；纯伤害变体下不可选中。 */
 export function selectSkill(host: SkillHost, element: string | null): void {
+  if (!host.rules.enableElementSkills) {
+    host.activeSkill = null;
+    return;
+  }
   host.activeSkill = element && SKILLS.includes(element) ? element : null;
 }
 
@@ -20,7 +24,7 @@ export function skillRadius(host: SkillHost): number {
 
 /** 在指定坐标施放已选元素战技，为范围内敌人附着元素并触发反应。 */
 export function castSkill(host: SkillHost, x: number, y: number): boolean {
-  if (!host.activeSkill) return false;
+  if (!host.rules.enableElementSkills || !host.activeSkill) return false;
   const cd = host.skillCooldowns[host.activeSkill] ?? 0;
   if (cd > 0) return false;
   const s = host.compilerStats.global;

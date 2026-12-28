@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { catalog } from '../../data/catalog';
 import type { AggregateStats, RuntimeEnemy } from '../types';
+import { DEFAULT_VARIANT_RULES, FULL_RULES } from '../variant';
 import { ReactionSystem } from './reactions';
 import { CombatSystem } from './combat';
 
@@ -33,8 +34,8 @@ function enemy(aura?: string, shield?: string): RuntimeEnemy {
   };
 }
 
-describe('元素反应注册表', () => {
-  const reactions = new ReactionSystem(catalog);
+describe('元素反应注册表（完整玩法开关开启）', () => {
+  const reactions = new ReactionSystem(catalog, FULL_RULES);
 
   it('水+火触发蒸发倍率，且签增幅生效', () => {
     const stats = emptyStats();
@@ -66,20 +67,62 @@ describe('元素反应注册表', () => {
   });
 });
 
-describe('护盾克制', () => {
+describe('护盾克制（完整玩法开关开启）', () => {
   it('岩盾对克制元素（物理/火）受伤显著高于非克制元素（水）', () => {
-    const combat = new CombatSystem(catalog);
+    const combat = new CombatSystem(catalog, FULL_RULES);
     const weak = enemy(undefined, 'geo');
     const strong = enemy(undefined, 'geo');
     let kills = 0;
     const ctx = {
       enemies: [weak, strong], towers: [], projectiles: [], effects: [],
       stats: emptyStats(), paths: [[[0, 5], [19, 5]]], cellPx: 40, focusEnemyId: null,
+      rules: FULL_RULES,
       emit: () => {}, onKill: () => { kills++; }, onLeak: () => {}, nextId: (() => { let i = 1; return () => i++; })(),
     };
     combat.damage(strong, 1000, 'physical', ctx);
     combat.damage(weak, 1000, 'hydro', ctx);
     expect(strong.shield!.hp).toBeLessThan(weak.shield!.hp);
     expect(kills).toBe(0);
+  });
+});
+
+describe('纯伤害变体开关关闭', () => {
+  it('元素命中不触发反应、不写入元素附着', () => {
+    const reactions = new ReactionSystem(catalog, DEFAULT_VARIANT_RULES);
+    const e = enemy('hydro');
+    const out = reactions.resolve(e, 'pyro', emptyStats(), 1000);
+    expect(out).toEqual({ multiplier: 1, bonusDamage: 0 });
+    expect(e.auras.has('hydro')).toBe(true);
+    expect(e.frozenTimer).toBe(0);
+    expect(e.physResistDown).toBe(0);
+    const fresh = enemy();
+    reactions.resolve(fresh, 'pyro', emptyStats(), 1000);
+    expect(fresh.auras.size).toBe(0);
+  });
+
+  it('护盾开关关闭时跳过盾量结算，伤害直接扣减生命', () => {
+    const combat = new CombatSystem(catalog, DEFAULT_VARIANT_RULES);
+    const e = enemy(undefined, 'geo');
+    const ctx = {
+      enemies: [e], towers: [], projectiles: [], effects: [],
+      stats: emptyStats(), paths: [[[0, 5], [19, 5]]], cellPx: 40, focusEnemyId: null,
+      rules: DEFAULT_VARIANT_RULES,
+      emit: () => {}, onKill: () => {}, onLeak: () => {}, nextId: (() => { let i = 1; return () => i++; })(),
+    };
+    combat.damage(e, 1000, 'hydro', ctx);
+    expect(e.hp).toBe(9000);
+    expect(e.shield!.hp).toBe(5000);
+  });
+
+  it('主动元素战技开关关闭时施放直接返回 false', () => {
+    const combat = new CombatSystem(catalog, DEFAULT_VARIANT_RULES);
+    const ctx = {
+      enemies: [enemy()], towers: [], projectiles: [], effects: [],
+      stats: emptyStats(), paths: [[[0, 5], [19, 5]]], cellPx: 40, focusEnemyId: null,
+      rules: DEFAULT_VARIANT_RULES,
+      emit: () => {}, onKill: () => {}, onLeak: () => {}, nextId: (() => { let i = 1; return () => i++; })(),
+    };
+    expect(combat.castSkill('hydro', 100, 100, 100, ctx)).toBe(-1);
+    expect(ctx.effects.length).toBe(0);
   });
 });

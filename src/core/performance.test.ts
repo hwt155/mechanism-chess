@@ -49,7 +49,7 @@ describe('无限叠加与性能压测', () => {
     let steps = 0;
     while (game.wave < 3 && steps < 60000) {
       if (game.phase === 'prep') game.startRound();
-      else if (game.phase === 'sign') game.pickSign(0);
+      else if (game.phase === 'sign' && !game.pickSign(0)) game.skipSignPhase();
       else game.step(1 / 60);
       steps++;
     }

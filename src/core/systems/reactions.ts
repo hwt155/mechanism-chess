@@ -1,4 +1,5 @@
 import type { Catalog } from '../../data/schema';
+import { DEFAULT_VARIANT_RULES, type VariantRules } from '../variant';
 import type { AggregateStats, GameEvent, RuntimeEnemy } from '../types';
 
 export interface ReactionOutcome {
@@ -11,15 +12,19 @@ export interface ReactionOutcome {
 
 /** 元素反应注册表解析器：新增反应只需改 reactions.json 与此处 handler 映射。 */
 export class ReactionSystem {
-  constructor(private readonly catalog: Catalog) {}
+  constructor(
+    private readonly catalog: Catalog,
+    private readonly rules: VariantRules = DEFAULT_VARIANT_RULES,
+  ) {}
 
-  /** 解析附着元素与已有元素是否触发反应；未触发则写入新附着。 */
+  /** 解析附着元素与已有元素是否触发反应；纯伤害变体下直接返回无反应、无附着。 */
   resolve(
     enemy: RuntimeEnemy,
     incoming: string,
     stats: AggregateStats,
     baseDamage: number,
   ): ReactionOutcome {
+    if (!this.rules.enableReactions) return { multiplier: 1, bonusDamage: 0 };
     const cfg = this.catalog.reactions;
     if (incoming === 'none' || incoming === 'physical') {
       return { multiplier: 1, bonusDamage: 0 };

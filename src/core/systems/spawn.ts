@@ -1,5 +1,6 @@
 import type { Catalog } from '../../data/schema';
 import type { Registry } from '../registry';
+import type { VariantRules } from '../variant';
 import type { AggregateStats, RuntimeEnemy } from '../types';
 
 export interface SpawnRequest {
@@ -16,6 +17,7 @@ export interface SpawnContext {
   paths: number[][][];
   rng: () => number;
   nextId: () => number;
+  rules: VariantRules;
 }
 
 /** 汇总敌人天赋修正（生命、移速、防御、护盾、回复与漏怪伤害）。 */
@@ -50,9 +52,10 @@ export function buildRuntimeEnemy(spawn: SpawnRequest, ctx: SpawnContext): Runti
   const talents = [...spawn.talents];
   const mod = accumulateTalents(ctx.registry, talents);
   const maxHp = Math.round(hp * mod.hpMul);
-  const shieldEl = def.shield === 'random'
-    ? ['pyro', 'hydro', 'cryo', 'electro'][Math.floor(ctx.rng() * 4)]
-    : def.shield;
+  const shieldEl = !ctx.rules.enableElementShields ? undefined
+    : def.shield === 'random'
+      ? ['pyro', 'hydro', 'cryo', 'electro'][Math.floor(ctx.rng() * 4)]
+      : def.shield;
   const shieldHp = shieldEl ? maxHp * 0.5 * mod.shieldMul : 0;
   const shield = shieldEl ? { element: shieldEl, hp: shieldHp, maxHp: shieldHp } : null;
 

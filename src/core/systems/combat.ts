@@ -1,4 +1,5 @@
 import type { Catalog, TowerEntry } from '../../data/schema';
+import { DEFAULT_VARIANT_RULES, type VariantRules } from '../variant';
 import type {
   AggregateStats, GameEvent, RuntimeEffect, RuntimeEnemy,
   RuntimeProjectile, RuntimeTower, ShieldState, TowerAggregate,
@@ -42,6 +43,8 @@ export interface CombatContext {
   cellPx: number;
   /** 玩家手动集火目标；射程内存在时优先攻击它。 */
   focusEnemyId: number | null;
+  /** 当前变体规则（反应 / 护盾 / 主动战技开关）。 */
+  rules: VariantRules;
   /** 可选地形阻挡体；实体弹道（火/冰/弩）命中时销毁，天降热焰弹无视。 */
   terrainBlocks?: TerrainBlock[];
   emit: (e: GameEvent) => void;
@@ -73,8 +76,8 @@ export class CombatSystem {
   /** 确定性表现节拍计数，避免固定步长逻辑帧引入随机量。 */
   private auraTick = 0;
 
-  constructor(readonly catalog: Catalog) {
-    this.reaction = new ReactionSystem(catalog);
+  constructor(readonly catalog: Catalog, rules: VariantRules = DEFAULT_VARIANT_RULES) {
+    this.reaction = new ReactionSystem(catalog, rules);
     this.attackBase = (catalog.towers.meta.baseAttack ?? 10000) * (catalog.towers.meta.combatDamageScale ?? 1);
   }
 
@@ -120,6 +123,7 @@ export class CombatSystem {
 
   /** 玩家主动元素技能：无伤害，范围内挂元素（可触发反应）。 */
   castSkill(element: string, x: number, y: number, radius: number, ctx: CombatContext): number {
+    if (!ctx.rules.enableElementSkills) return -1;
     const hit = this.enemyHash.query(x, y, radius, this.queryBuf);
     const out = [...hit];
     for (const enemy of out) {
@@ -600,7 +604,7 @@ export class CombatSystem {
     let dmg = raw / (1 + effDef);
     if (e.markTimer > 0) dmg *= 1 + e.markBonus;
     if (allowReactionBonus && reactionBonus > 0) dmg += reactionBonus;
-    if (e.shield && e.shield.hp > 0) {
+    if (ctx.rules.enableElementShields && e.shield && e.shield.hp > 0) {
       const counter = weakness[element] ?? [];
       const fireVsGeo = element === 'pyro' && e.shield.element === 'geo'
         && (ctx.stats.towers.fire?.behaviors?.has('fireVsGeo') ?? false);
@@ -662,7 +666,7 @@ export class CombatSystem {
         if (!ctx.stats.towers.mine?.behaviors?.has('repairMine')) ctx.towers.splice(i, 1);
         else t.cooldown = 15;
       } else if (def.id === 'repel') {
-        if (target.shield && target.shield.hp > 0) continue; // 官方：驱斥对护盾敌人无效
+        if (ctx.rules.enableElementShields && target.shield && target.shield.hp > 0) continue; // 官方：驱斥对护盾敌人无效
         // 可旋转机关按朝向选择扇面内敌人；未旋转时以目标方向为准
         const angle = def.rotatable ? t.rotation : Math.atan2(target.y - t.y, target.x - t.x);
         let hitAny = false;

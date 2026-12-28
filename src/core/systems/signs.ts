@@ -1,4 +1,5 @@
 import type { SignEntry } from '../../data/schema';
+import { DEFAULT_VARIANT_RULES, type VariantRules } from '../variant';
 import type { SignChoice } from '../types';
 import type { Registry } from '../registry';
 import { ELEMENT_TO_TOWER } from './labels';
@@ -28,7 +29,10 @@ export interface DrawParams {
 
 /** 灵妙签抽取系统：ban 位、品质权重、诡签附着、费用减半与重抽。 */
 export class SignSystem {
-  constructor(private readonly registry: Registry) {}
+  constructor(
+    private readonly registry: Registry,
+    private readonly rules: VariantRules = DEFAULT_VARIANT_RULES,
+  ) {}
 
   /** 随机抽取本局禁用元素列表。 */
   pickBans(count: number, rng: () => number): string[] {
@@ -67,6 +71,7 @@ export class SignSystem {
 
   /** 判断一枚签在当前 ban 位、等级与已拥有条件下是否可抽取。 */
   private isAvailable(sign: SignEntry, params: DrawParams): boolean {
+    if (this.rules.filterReactionSigns && sign.target === 'reaction') return false;
     if (sign.unlockLv > params.level) return false;
     if (sign.type === 'gui') return false;
     if (!sign.repeatable && params.ownedIds.has(sign.id)) return false;
@@ -112,6 +117,7 @@ export class SignSystem {
     };
     const guis = this.registry.catalog.signs.signs.filter((s) => {
       if (s.type !== 'gui') return false;
+      if (this.rules.filterReactionSigns && s.target === 'reaction') return false;
       const el = /融解·(水|火|冰|风|雷)/.exec(s.name)?.[1];
       return !el || !guiElement[el] || !banned.has(guiElement[el]);
     });

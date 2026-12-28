@@ -140,8 +140,9 @@ try {
   assert(assets.elements.every((e) => e.corner === 0 && e.w === 128), '7 枚官方元素图标已生成并透明');
   assert(assets.signBadges.every((s) => s.corner === 0 && s.w === s.h && s.minX > 0 && s.minY > 0 && s.maxX < s.w - 1 && s.maxY < s.h - 1),
     '4 枚签类透明徽记完整居中、四边透明且 1:1 未切断');
-  assert((await page.locator('#skill-bar .skill-icon').count()) === 4, '顶部栏展示 4 枚元素战技图标');
-  assert((await page.locator('#skill-bar .skill-label').count()) === 4, '技能图标下方附带文字标签');
+  assert((await page.locator('#skill-bar .skill-icon').count()) === 0
+    && (await page.locator('#skill-bar').evaluate((el) => el.classList.contains('hidden'))),
+  '纯伤害变体下顶部栏不展示元素战技');
   assert((await page.locator('.game-dock').count()) === 0, '下边栏建造坞已移除');
   assert((await page.locator('#hud-core').count()) === 0, '顶部核心血量已移除');
   assert((await page.textContent('#btn-speed')) === '1×', '倍速初始为 1×');
@@ -154,14 +155,12 @@ try {
       pauseLeft: pause.left,
       pauseTop: pause.top,
       winW: window.innerWidth,
-      skillRect: document.querySelector('#skill-bar [data-skill="electro"]').getBoundingClientRect().toJSON(),
       speedLeft: document.getElementById('btn-speed').getBoundingClientRect().left,
     };
   });
   assert(Math.abs(topLayout.statsCenter - topLayout.winCenter) < 12, '金币/波次/等级信息组居中于顶部');
   assert(topLayout.pauseLeft > topLayout.winW - 80 && topLayout.pauseTop < 76, '暂停按钮位于右上角');
-  assert(topLayout.skillRect.width >= 56 && topLayout.skillRect.height >= 58, '技能按钮尺寸已加大');
-  assert(topLayout.speedLeft - topLayout.skillRect.right >= 40, '技能组靠左并与倍速/暂停拉开间距');
+  assert(topLayout.pauseLeft - topLayout.speedLeft >= 40, '倍速与暂停按钮保持间距');
   assert(await page.evaluate(() => window.JQ.renderer.overlayLayer.children.some(
     (c) => typeof c.text === 'string' && c.text.includes('/'))), '地图终点绘制完整值血量与数值');
   assert(await page.isVisible('#btn-round'), '右下角显示大号「开始本轮」按钮');
@@ -406,51 +405,45 @@ try {
     if (e && window.__focusBackup) Object.assign(e, window.__focusBackup);
   });
 
-  await page.click('[data-skill="hydro"]');
-  await page.mouse.move(enemyPos.x, enemyPos.y);
-  await page.mouse.click(enemyPos.x, enemyPos.y);
-  const skillCheck = await page.evaluate(() => {
-    const g = window.JQ.game;
-    const fx = g.effects.find((f) => f.kind === 'skill');
-    return { aura: [...(g.enemies[0]?.auras.keys() ?? [])], radius: fx?.radius, real: g.skillRadius() };
-  });
-  assert(skillCheck.aura.includes('hydro'), '玩家主动技能为敌人附着水元素');
-  assert(skillCheck.radius === skillCheck.real, '技能生效法阵半径与选中预览半径完全一致');
-  await page.waitForTimeout(120);
-  await page.screenshot({ path: path.join(outDir, 'skill-effect.png') });
-
-  const reacted = await page.evaluate(() => {
-    const g = window.JQ.game;
-    const e = g.enemies[0];
-    if (!e) return false;
-    g.skillCooldowns.pyro = 0;
-    g.selectSkill('pyro');
-    g.castSkill(e.x, e.y);
-    return g.effects.some((f) => f.kind === 'reaction' && f.label === '蒸发');
-  });
-  assert(reacted, '火元素附着触发「蒸发」反应并生成差异化反应特效');
-
+  // 纯伤害变体：主动元素战技不可用，命中不触发反应、不挂元素，带盾敌人不生成护盾
+  await page.keyboard.press('1');
   await page.evaluate(() => {
     const g = window.JQ.game;
     g.debugClearWave();
     g.debugSpawn('abyssMage', 1);
     g.debugSpawn('bossCryo', 1);
     g.enemies.forEach((enemy, i) => { enemy.segT = 2.5 + i * 1.5; });
-    g.step(1 / 60);
     const e = g.enemies[0];
-    e.auras.set('hydro', 8);
-    e.auras.set('electro', 8);
-    e.frozenTimer = 3;
     e.markTimer = 8;
     e.slowFactor = 0.6;
-    g.skillCooldowns.pyro = 0;
+    g.step(1 / 60);
+  });
+  const pureCheck = await page.evaluate(() => {
+    const g = window.JQ.game;
+    let reactionEvents = 0;
+    const off = g.onEvent((ev) => { if (ev.type === 'reaction') reactionEvents++; });
+    const e = g.enemies[0];
+    g.selectSkill('hydro');
+    const skillSelected = g.activeSkill;
+    const castResult = g.castSkill(e.x, e.y);
     g.selectSkill('pyro');
     g.castSkill(e.x, e.y);
+    for (let i = 0; i < 60; i++) g.step(1 / 60);
+    off();
+    return {
+      skillSelected, castResult, reactionEvents,
+      reactionFx: g.effects.some((f) => f.kind === 'reaction'),
+      shields: g.enemies.map((x) => x.shield),
+      auras: g.enemies.map((x) => x.auras.size),
+    };
   });
+  assert(pureCheck.skillSelected === null && pureCheck.castResult === false,
+    '纯伤害变体下主动元素战技不可用');
+  assert(pureCheck.shields.every((s) => s === null), '带盾敌人不生成元素护盾');
+  assert(pureCheck.reactionEvents === 0 && !pureCheck.reactionFx
+    && pureCheck.auras.every((n) => n === 0), '元素命中不触发反应、不写入元素附着');
   await page.waitForTimeout(80);
   await page.screenshot({ path: path.join(outDir, 'combat-status.png') });
-  assert(await page.evaluate(() => window.JQ.game.enemies.some((e) => !!e.shield && e.auras.size > 0)),
-    '带盾敌人与元素附着状态可用于画面展示');
 
   console.log('5. 抽签阶段：木牌品级卡片、免费/递增刷新、波次结束清理与倒计时自动开波');
   await page.evaluate(() => {
@@ -461,7 +454,7 @@ try {
   await page.waitForTimeout(300);
   assert((await page.textContent('#phase-badge')) === '选择灵妙签', '自动进入抽签阶段');
   assert(await page.evaluate(() => window.JQ.game.effects.length === 0),
-    '波次结束后残留反应飘字与特效已清空');
+    '波次结束后残留飘字与特效已清空');
   assert((await page.locator('#modal .choice-card').count()) >= 3, '抽签弹窗显示候选签');
   assert((await page.locator('#modal .sign-emblem').count()) >= 3, '每张候选签复用机关/元素透明主图');
   assert((await page.locator('#modal .sign-sub-icon').count()) >= 3, '每张候选签复用签类透明副徽记');

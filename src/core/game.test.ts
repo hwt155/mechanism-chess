@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { catalog } from '../data/catalog';
 import { GameCore, type SaveStore } from './game';
+import { FULL_RULES } from './variant';
 import { signToModifiers } from './systems/signEffects';
 
 function rng(seed = 42): () => number {
@@ -62,8 +63,8 @@ describe('GameCore 核心循环', () => {
     expect(game.selectedSigns.length).toBeGreaterThanOrEqual(1);
   });
 
-  it('玩家主动元素技能可对敌人附着元素并触发反应', () => {
-    const game = new GameCore(catalog, rng(), memoryStore());
+  it('玩家主动元素技能可对敌人附着元素并触发反应（完整玩法开关开启）', () => {
+    const game = new GameCore(catalog, rng(), memoryStore(), FULL_RULES);
     game.startStage(1);
     game.startRound();
     for (let i = 0; i < 120; i++) game.step(1 / 60);

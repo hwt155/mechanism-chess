@@ -1,4 +1,5 @@
 import type { Catalog, SignEntry } from '../data/schema';
+import { DEFAULT_VARIANT_RULES, type VariantRules } from './variant';
 import { Registry } from './registry';
 import { ModifierCompiler } from './modifiers/compiler';
 import { CombatSystem } from './systems/combat';
@@ -35,6 +36,8 @@ export class GameCore implements TowerState, SignFlowState, DebugHost {
   readonly reaction: ReactionSystem;
   readonly signs: SignSystem;
   readonly waves: WaveSystem;
+  /** 当前生效的变体规则（纯伤害 / 完整玩法）；与战斗、刷怪、抽签子系统共享同一可变引用。 */
+  readonly rules: VariantRules;
   private readonly progression: ProgressionStore;
   private readonly signFlow: SignFlow;
   private readonly debugActions: DebugActions;
@@ -94,12 +97,18 @@ export class GameCore implements TowerState, SignFlowState, DebugHost {
   /** 调试开关：解锁全部机关与关卡，不写入存档。 */
   debugUnlocked = false;
 
-  constructor(readonly catalog: Catalog, rng: () => number = Math.random, store?: SaveStore) {
+  constructor(
+    readonly catalog: Catalog,
+    rng: () => number = Math.random,
+    store?: SaveStore,
+    rules: VariantRules = DEFAULT_VARIANT_RULES,
+  ) {
+    this.rules = { ...rules };
     this.registry = new Registry(catalog);
     this.compiler = new ModifierCompiler();
-    this.combat = new CombatSystem(catalog);
+    this.combat = new CombatSystem(catalog, this.rules);
     this.reaction = this.combat.reaction;
-    this.signs = new SignSystem(this.registry);
+    this.signs = new SignSystem(this.registry, this.rules);
     this.waves = new WaveSystem(this.registry);
     this.progression = new ProgressionStore(catalog, store);
     this.signFlow = new SignFlow(this);
@@ -108,6 +117,27 @@ export class GameCore implements TowerState, SignFlowState, DebugHost {
     this.signXpThreshold = this.signXpThresholdFor(1);
     this.rerollCost = catalog.progression.rerollCost;
     this.load();
+  }
+
+  /** 运行时切换变体规则（元素玩法总开关），并清理已失效的元素状态，使各子系统即时生效。 */
+  setRules(rules: VariantRules): void {
+    Object.assign(this.rules, rules);
+    if (!this.rules.enableElementSkills) this.activeSkill = null;
+    if (!this.rules.enableReactions) {
+      for (const e of this.enemies) {
+        e.auras.clear();
+        e.frozenTimer = 0;
+        e.dotTimer = 0;
+        e.dotDps = 0;
+        e.physResistDown = 0;
+        e.physResistTimer = 0;
+      }
+    }
+    if (!this.rules.enableElementShields) {
+      for (const e of this.enemies) e.shield = null;
+    }
+    this.effects = this.effects.filter((f) => f.kind !== 'reaction');
+    this.emit({ type: 'message', text: this.rules.enableReactions ? '已启用元素玩法' : '已关闭元素玩法（纯伤害）' });
   }
 
   /** 当前编译后的灵签聚合加成（供建造与抽签子系统读取）。 */
@@ -335,6 +365,7 @@ export class GameCore implements TowerState, SignFlowState, DebugHost {
     const enemy = buildRuntimeEnemy(spawn, {
       catalog: this.catalog, registry: this.registry,
       stats: this.compiler.stats, paths, rng: this.rng, nextId: this.nextId,
+      rules: this.rules,
     });
     if (!enemy) return;
     this.enemies.push(enemy);

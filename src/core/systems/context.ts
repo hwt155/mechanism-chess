@@ -1,5 +1,6 @@
 import type { Catalog } from '../../data/schema';
 import type { Registry } from '../registry';
+import type { VariantRules } from '../variant';
 import type {
   AggregateStats, GameEvent, RuntimeEffect, RuntimeEnemy,
   RuntimeProjectile, RuntimeTower,
@@ -22,6 +23,8 @@ export interface CombatHost {
   effects: RuntimeEffect[];
   /** 当前集火目标 ID；null 表示按血量最少索敌。 */
   focusEnemyId: number | null;
+  /** 当前变体规则（反应 / 护盾 / 主动战技开关）。 */
+  rules: VariantRules;
   emit(e: GameEvent): void;
   onKill(e: RuntimeEnemy): void;
   onLeak(e: RuntimeEnemy): void;
@@ -39,6 +42,7 @@ export function createCombatContext(host: CombatHost): CombatContext {
     paths: resolveStagePaths(host.registry, host.stage, host.endless),
     cellPx: host.catalog.maps.meta.grid!.cellPx,
     focusEnemyId: host.focusEnemyId,
+    rules: host.rules,
     emit: host.emit.bind(host),
     onKill: (e) => host.onKill(e),
     onLeak: (e) => host.onLeak(e),

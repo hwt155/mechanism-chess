@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { catalog } from '../../data/catalog';
 import { AUTO_START_DELAY, GameCore, type SaveStore } from '../game';
+import { FULL_RULES } from '../variant';
 import { ModifierCompiler } from '../modifiers/compiler';
 import { formatBannedElements, resolveSignTarget } from './labels';
 import { expandBanned } from './signs';
@@ -78,9 +79,9 @@ describe('调试接口', () => {
   });
 });
 
-describe('反应特效与界面返回', () => {
+describe('反应特效与界面返回（完整玩法开关开启）', () => {
   it('技能附着与元素反应产生对应战斗特效', () => {
-    const g = new GameCore(catalog, Math.random, store());
+    const g = new GameCore(catalog, Math.random, store(), FULL_RULES);
     g.startStage(1);
     g.debugSpawn('hillichurl', 1);
     const e = g.enemies[0];
@@ -107,7 +108,7 @@ describe('反应特效与界面返回', () => {
   });
 
   it('技能法阵半径与预览半径共用 skillRadius', () => {
-    const g = new GameCore(catalog, Math.random, store());
+    const g = new GameCore(catalog, Math.random, store(), FULL_RULES);
     g.startStage(1);
     g.debugSpawn('hillichurl', 1);
     g.selectSkill('hydro');
@@ -131,7 +132,7 @@ describe('反应特效与界面返回', () => {
   });
 
   it('波次结束清空残留特效与飘字，非战斗帧不再滞留', () => {
-    const g = new GameCore(catalog, Math.random, store());
+    const g = new GameCore(catalog, Math.random, store(), FULL_RULES);
     g.startStage(1);
     g.debugSpawn('hillichurl', 1);
     g.selectSkill('hydro');

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { catalog } from '../../data/catalog';
 import { GameCore, type SaveStore } from '../game';
+import { DEFAULT_VARIANT_RULES, FULL_RULES, type VariantRules } from '../variant';
 import type { RuntimeEnemy, RuntimeTower } from '../types';
 import { createCombatContext } from './context';
 
@@ -9,8 +10,8 @@ function store(): SaveStore {
   return { getItem: (k) => m.get(k) ?? null, setItem: (k, v) => m.set(k, v) };
 }
 
-function newGame(): GameCore {
-  const g = new GameCore(catalog, () => 0.5, store());
+function newGame(rules: VariantRules = DEFAULT_VARIANT_RULES): GameCore {
+  const g = new GameCore(catalog, () => 0.5, store(), rules);
   g.setDebugUnlocked(true);
   g.startStage(1);
   g.debugAddPoints(9000);
@@ -22,8 +23,8 @@ function newGame(): GameCore {
 }
 
 /** 在敌人附近建造指定机关，返回机关与敌人。 */
-function setup(defId: string, signId?: string) {
-  const g = newGame();
+function setup(defId: string, signId?: string, rules: VariantRules = DEFAULT_VARIANT_RULES) {
+  const g = newGame(rules);
   const e = g.enemies[0];
   e.hp = e.maxHp = 1e9; // 避免测试期间击杀触发选签弹窗中断战斗帧
   const pad = g.getPads().reduce((best, p) =>
@@ -37,14 +38,14 @@ function setup(defId: string, signId?: string) {
 }
 
 describe('灵签战斗行为落地（R1 补齐）', () => {
-  it('熔岩：火伤对岩盾克制倍率由 2.0 提至 3.0', () => {
-    const plain = newGame();
+  it('熔岩：火伤对岩盾克制倍率由 2.0 提至 3.0（完整玩法开关开启）', () => {
+    const plain = newGame(FULL_RULES);
     const e1 = plain.enemies[0];
     e1.shield = { element: 'geo', hp: 10000, maxHp: 10000 };
     plain.combat.damage(e1, 1000, 'pyro', createCombatContext(plain));
     const baseDmg = 10000 - e1.shield!.hp;
 
-    const { g, e } = setup('fire', 'ling_32');
+    const { g, e } = setup('fire', 'ling_32', FULL_RULES);
     e.shield = { element: 'geo', hp: 10000, maxHp: 10000 };
     g.combat.damage(e, 1000, 'pyro', createCombatContext(g));
     expect(baseDmg).toBeCloseTo(2000, 0);
