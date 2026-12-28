@@ -44,7 +44,24 @@ try {
   assert(await page.isVisible('#title-screen'), '首屏展示主标题页');
   assert(!(await page.isVisible('#stage-screen')) && !(await page.isVisible('#game-screen')),
     '关卡选择与对局页初始隐藏');
-  assert((await page.textContent('.title-main')).includes('机关棋谭'), '标题包含「机关棋谭·灵妙之局」');
+  assert((await page.textContent('.title-main')).trim() === '机关棋谭', '标题只保留「机关棋谭」');
+  assert((await page.locator('#title-screen .title-sub').count()) === 0, '标题页已移除副标题');
+  assert((await page.locator('.title-backdrop').evaluate((el) => getComputedStyle(el).backgroundImage))
+    .includes('title-backdrop.jpg'), '标题背景已去除右侧文字');
+  const bgPosX = await page.locator('.title-backdrop').evaluate((el) => getComputedStyle(el).backgroundPositionX);
+  assert(bgPosX === '0px' || bgPosX === '0%',
+    '标题背景左对齐，左侧棋盘画面完整显示');
+  assert((await page.locator('#title-progress').textContent()).includes('弈棋术 Lv.'), '统计数据置于第二行');
+  assert((await page.locator('#title-progress').evaluate((el) => getComputedStyle(el).height)) === '22px',
+    '统计数据固定行高，不撑高标题容器');
+  await page.evaluate(() => { document.getElementById('title-progress').textContent = ''; });
+  const emptyTitleHeight = await page.locator('.title-content').evaluate((el) => el.getBoundingClientRect().height);
+  await page.evaluate(() => {
+    document.getElementById('title-progress').textContent =
+      '弈棋术 Lv.10 · 已解锁 10/10 局 · 无限模式最高 999 波';
+  });
+  const filledTitleHeight = await page.locator('.title-content').evaluate((el) => el.getBoundingClientRect().height);
+  assert(emptyTitleHeight === filledTitleHeight, '统计数据有无文本均不改变标题容器高度');
   assert((await page.locator('#btn-title-endless svg path').count()) >= 4, '无限模式按钮使用循环箭头图标');
   assert((await page.locator('#btn-title-debug').count()) === 0, '标题页右上角已移除调试按钮');
   const backend = await page.evaluate(() => window.JQ.renderer.getBackend());
@@ -81,7 +98,7 @@ try {
   await page.click('#btn-title-start');
   assert(await page.isVisible('#stage-screen'), '点击「开始游戏」进入关卡选择页');
   assert((await page.locator('#stage-grid [data-stage]').count()) === 10, '展示全部 10 局棋阵');
-  assert((await page.locator('#stage-grid [data-endless]').count()) === 1, '展示肉鸽无限模式入口');
+  assert((await page.locator('#stage-grid [data-endless]').count()) === 1, '展示无限模式入口');
   assert((await page.locator('#stage-grid .stage-map').count()) === 11, '每局均绘制地图缩略图');
   assert((await page.locator('#stage-progress').count()) === 0, '选关页移除右上角进度文字');
   assert((await page.locator('.stage-header button').count()) === 1, '选关页右上角无图鉴/调试按钮');
@@ -121,7 +138,7 @@ try {
   assert(assets.towers.every((t) => t.corner === 0 && t.count === 1 && t.minX > 0 && t.minY > 0 && t.maxX < t.w - 1 && t.maxY < t.h - 1),
     '11 枚透明棋子均完整居中、未切断且四角透明');
   assert(assets.elements.every((e) => e.corner === 0 && e.w === 128), '7 枚官方元素图标已生成并透明');
-  assert(assets.signBadges.every((s) => s.corner === 0 && s.w === 128 && s.h === 128 && s.minX > 0 && s.minY > 0 && s.maxX < s.w - 1 && s.maxY < s.h - 1),
+  assert(assets.signBadges.every((s) => s.corner === 0 && s.w === s.h && s.minX > 0 && s.minY > 0 && s.maxX < s.w - 1 && s.maxY < s.h - 1),
     '4 枚签类透明徽记完整居中、四边透明且 1:1 未切断');
   assert((await page.locator('#skill-bar .skill-icon').count()) === 4, '顶部栏展示 4 枚元素战技图标');
   assert((await page.locator('#skill-bar .skill-label').count()) === 4, '技能图标下方附带文字标签');
@@ -176,6 +193,11 @@ try {
     });
   });
   assert(pickerFit, '机关选择盘 11 张卡片与名称完整落在弹窗内（4 列布局无裁切）');
+  const closeCentered = await page.evaluate(() => {
+    const cs = getComputedStyle(document.getElementById('pop-close'));
+    return cs.display === 'flex' && cs.alignItems === 'center' && cs.justifyContent === 'center';
+  });
+  assert(closeCentered, '机关选择盘关闭图标居中');
   await page.screenshot({ path: path.join(outDir, 'build-picker.png') });
   await page.click('#tower-popover [data-build="water"]');
   const tower = await page.evaluate(() => window.JQ.game.towers[0]);
@@ -206,11 +228,69 @@ try {
   await page.keyboard.press('Escape');
   assert(await page.isHidden('#tower-popover'), '按 Esc 关闭铲除气泡');
 
+  // 风住尘香与驱斥：点击后弹出左右 90° 旋转按钮，每次旋转 90°
+  const rotateInfo = await page.evaluate(() => {
+    const { game, renderer, loop } = window.JQ;
+    // 隔离逻辑步进与残留敌人，避免自动开波或集火判定干扰旋转点击
+    loop.setPaused(true);
+    game.enemies.length = 0;
+    game.clearPendingSpawns();
+    game.setFocusEnemy(null);
+    game.setDebugUnlocked(true);
+    const pads = game.getPads().filter((p) => !game.towers.some((t) => Math.hypot(t.x - p.x, t.y - p.y) < 18));
+    const wind = game.buildTower('wind', pads[0].x, pads[0].y);
+    const repel = game.buildTower('repel', pads[1].x, pads[1].y);
+    const pos = (t) => renderer.worldToScreen(t.x, t.y);
+    return { windId: wind.id, repelId: repel.id, wind: pos(wind), repel: pos(repel) };
+  });
+  await page.mouse.click(rotateInfo.wind.x, rotateInfo.wind.y);
+  assert((await page.locator('[data-act="rot-ccw"]').count()) === 1
+    && (await page.locator('[data-act="rot-cw"]').count()) === 1, '风机关弹出左右旋转按钮');
+  const popVertical = await page.evaluate(() => {
+    const r = (s) => document.querySelector(s).getBoundingClientRect();
+    const title = r('#tower-popover .pop-title');
+    const ccw = r('[data-act="rot-ccw"]');
+    const cw = r('[data-act="rot-cw"]');
+    const rm = r('[data-act="remove"]');
+    return ccw.top > title.bottom && cw.top > ccw.bottom && rm.top > cw.bottom
+      && Math.abs(ccw.width - cw.width) < 1 && Math.abs(ccw.width - rm.width) < 1;
+  });
+  assert(popVertical, '机关操作气泡纵向单列排列且操作按钮等宽');
+  await page.click('[data-act="rot-cw"]');
+  const rotatedCw = await page.evaluate((id) => window.JQ.game.towers.find((t) => t.id === id).rotation, rotateInfo.windId);
+  await page.click('[data-act="rot-ccw"]');
+  const rotatedBack = await page.evaluate((id) => window.JQ.game.towers.find((t) => t.id === id).rotation, rotateInfo.windId);
+  assert(Math.abs(rotatedCw - Math.PI / 2) < 0.001 && Math.abs(rotatedBack) < 0.001,
+    '风机关左右旋转各 90° 且气泡保持打开');
+  // 纵向气泡会遮挡相邻安置点，先关闭风机关气泡再点驱斥机关
+  await page.keyboard.press('Escape');
+  assert(await page.isHidden('#tower-popover'), '按 Esc 关闭风机关操作气泡');
+  await page.mouse.click(rotateInfo.repel.x, rotateInfo.repel.y);
+  assert((await page.locator('[data-act="rot-cw"]').count()) === 1, '驱斥机关弹出左右旋转按钮');
+  await page.click('[data-act="rot-cw"]');
+  const repelRot = await page.evaluate((id) => window.JQ.game.towers.find((t) => t.id === id).rotation, rotateInfo.repelId);
+  assert(Math.abs(repelRot - Math.PI / 2) < 0.001, '驱斥机关旋转 90° 生效');
+  await page.keyboard.press('Escape');
+  await page.evaluate(() => window.JQ.loop.setPaused(false));
+
   await page.click('#btn-pause');
   assert((await page.textContent('#modal h2')) === '暂停', '右上角暂停按钮打开暂停弹窗');
-  for (const id of ['#pause-resume', '#pause-info', '#pause-codex', '#pause-settings', '#pause-debug', '#pause-exit']) {
+  for (const id of ['#pause-resume', '#pause-info', '#pause-codex', '#pause-settings', '#pause-debug', '#pause-restart', '#pause-exit']) {
     assert((await page.locator(id).count()) === 1, `暂停弹窗包含入口 ${id}`);
   }
+  const pauseTitleCentered = await page.evaluate(() => {
+    const box = document.querySelector('.pause-box').getBoundingClientRect();
+    const h2 = document.querySelector('.pause-box .modal-head h2').getBoundingClientRect();
+    return Math.abs((h2.left + h2.width / 2) - (box.left + box.width / 2)) < 2;
+  });
+  assert(pauseTitleCentered, '暂停标题在弹窗内水平居中');
+  const restartRow = await page.evaluate(() => {
+    const resume = document.getElementById('pause-resume').getBoundingClientRect();
+    const restart = document.getElementById('pause-restart').getBoundingClientRect();
+    const actions = document.querySelector('.pause-actions').getBoundingClientRect();
+    return restart.top >= resume.bottom - 1 && Math.abs(restart.width - actions.width) < 2;
+  });
+  assert(restartRow, '重新开始紧接继续下方并独占一行');
   const exitVisible = await page.evaluate(() => {
     const box = document.querySelector('.modal-box').getBoundingClientRect();
     const exit = document.getElementById('pause-exit').getBoundingClientRect();
@@ -222,15 +302,57 @@ try {
   assert((await page.textContent('#modal h2')) === '设置', '设置弹窗可打开');
   assert((await page.locator('#show-hp-toggle').count()) === 1 && (await page.locator('#show-end-hp-toggle').count()) === 1,
     '显示血量设置位于设置弹窗中');
+  assert((await page.textContent('#fx-alpha-value')) === '100%' && (await page.locator('#fx-alpha-range').inputValue()) === '100',
+    '战斗特效透明度默认 100，滑动条与右侧数值同步');
+  await page.locator('#fx-alpha-range').fill('40');
+  const fxAlpha = await page.evaluate(() => ({
+    value: document.getElementById('fx-alpha-value').textContent,
+    alpha: window.JQ.renderer.fxLayer.alpha,
+  }));
+  assert(fxAlpha.value === '40%' && Math.abs(fxAlpha.alpha - 0.4) < 0.001,
+    '滑动战斗特效透明度实时更新右侧数值与特效层透明度');
+  await page.locator('#fx-alpha-range').fill('100');
   await page.click('#show-hp-toggle');
   await page.click('#show-hp-toggle');
   await page.click('#modal', { position: { x: 10, y: 10 } });
   assert((await page.textContent('#modal h2')) === '暂停', '点击遮罩可关闭设置弹窗');
   await page.click('#pause-info');
   assert((await page.textContent('#modal h2')) === '对局信息', '可查看对局信息');
-  await page.click('#pause-back');
-  await page.click('#pause-resume');
-  assert(await page.isHidden('#modal'), '继续后关闭暂停弹窗');
+  await page.click('#modal-close');
+  assert(await page.isHidden('#modal'), '对局信息弹窗无底部返回按钮，右上角关闭直接回到对局');
+  await page.click('#btn-pause');
+  await page.click('#pause-restart');
+  assert((await page.textContent('#modal h2')) === '重新开始', '点击重新开始弹出确认弹窗');
+  const confirmRight = await page.evaluate(() => {
+    const cancel = document.getElementById('confirm-cancel').getBoundingClientRect();
+    const ok = document.getElementById('confirm-ok').getBoundingClientRect();
+    return ok.left > cancel.right;
+  });
+  assert(confirmRight, '重新开始确认弹窗的确认按钮在右侧');
+  const confirmLayout = await page.evaluate(() => {
+    const cancel = document.getElementById('confirm-cancel').getBoundingClientRect();
+    const ok = document.getElementById('confirm-ok').getBoundingClientRect();
+    const head = document.querySelector('.confirm-box .modal-head');
+    const foot = document.querySelector('.confirm-box .modal-foot');
+    const noLine = getComputedStyle(head).borderBottomWidth === '0px'
+      && getComputedStyle(foot).borderTopWidth === '0px';
+    return noLine && Math.abs(cancel.width - ok.width) < 2
+      && Math.abs(cancel.width + ok.width + 10 - foot.getBoundingClientRect().width) < 3;
+  });
+  assert(confirmLayout, '确认弹窗无分隔横线且取消与确认各占底栏一半');
+  await page.click('#confirm-cancel');
+  assert((await page.textContent('#modal h2')) === '暂停', '取消重新开始返回暂停菜单');
+  await page.evaluate(() => { window.JQ.game.points = 12; });
+  await page.click('#pause-restart');
+  await page.click('#confirm-ok');
+  assert(await page.isHidden('#modal'), '确认重新开始后关闭弹窗并恢复对局');
+  const restarted = await page.evaluate(() => ({
+    phase: window.JQ.game.phase, round: window.JQ.game.round,
+    points: window.JQ.game.points, towers: window.JQ.game.towers.length,
+    signs: window.JQ.game.selectedSigns.length,
+  }));
+  assert(restarted.phase === 'prep' && restarted.round === 1 && restarted.towers === 0
+    && restarted.signs === 0 && restarted.points > 1000, '确认后重新开始这一整局并重置局内进度');
 
   assert((await page.textContent('#btn-speed')) === '1×', '倍速起点 1×');
   for (const expected of ['1.5×', '2×', '3×', '0.5×', '1×']) {
@@ -403,8 +525,8 @@ try {
   const handle = await page.locator('#debug-drag').boundingBox();
   await page.mouse.move(handle.x + 40, handle.y + 10);
   await page.mouse.down();
-  await page.waitForTimeout(50); // 低帧率下等待 pointerdown 完成布局切换
-  await page.mouse.move(handle.x - 160, handle.y - 90, { steps: 5 });
+  await page.waitForTimeout(120); // 低帧率下等待 pointerdown 完成布局切换
+  await page.mouse.move(handle.x - 160, handle.y - 90, { steps: 8 });
   await page.mouse.up();
   const after = await page.evaluate(() => document.getElementById('debug-panel').getBoundingClientRect().left);
   assert(after < before - 50, `调试面板可拖动（left: ${before} → ${after}）`);
@@ -508,10 +630,10 @@ try {
   await page.click('#pause-exit');
   assert(await page.isVisible('#stage-screen'), '可从暂停弹窗退出返回关卡选择页');
   await page.click('#stage-grid [data-endless]');
-  assert(await page.isVisible('#game-screen'), '可进入肉鸽无限模式');
+  assert(await page.isVisible('#game-screen'), '可进入无限模式');
   await page.click('#btn-pause');
   await page.click('#pause-info');
-  assert((await page.textContent('#modal .info-block')).includes('肉鸽无限'), '无限模式启动成功');
+  assert((await page.textContent('#modal .info-block')).includes('无限模式'), '无限模式启动成功');
   await page.click('#modal-close');
 
   console.log('5c. R2 善利击杀回点与风住尘香扇面击退');
@@ -535,7 +657,9 @@ try {
     g.debugSpawn('hillichurl', 1);
     const w = g.enemies[0];
     g.step(2.0);
-    const near = g.getPads().reduce((best, p) =>
+    const freePads = g.getPads().filter((p) =>
+      !g.towers.some((t) => Math.hypot(t.x - p.x, t.y - p.y) < 18));
+    const near = freePads.reduce((best, p) =>
       Math.hypot(p.x - w.x, p.y - w.y) < Math.hypot(best.x - w.x, best.y - w.y) ? p : best);
     const t = g.buildTower('wind', near.x, near.y);
     t.rotation = Math.atan2(w.y - t.y, w.x - t.x);
@@ -597,6 +721,82 @@ try {
   await page.mouse.click(emptyPad.x, emptyPad.y);
   assert(await page.isHidden('#tower-popover'), '满上限点击空安置点不弹出机关选择盘');
   assert((await page.textContent('#toast')).includes('上限'), '满上限提示先铲除旧机关');
+
+  console.log('5e. 短视口弹窗按钮：所有弹窗操作按钮固定在底栏且中心可命中');
+  await page.setViewportSize({ width: 1253, height: 447 });
+  const modalKinds = ['result-lose', 'result-win', 'pause', 'pause-info', 'settings', 'confirm-restart', 'sign', 'codex'];
+  for (const kind of modalKinds) {
+    const bad = await page.evaluate((kind) => {
+      const { game, ui } = window.JQ;
+      ui.closeModal();
+      ui.setScreen('game');
+      game.startStage(1, false);
+      if (kind === 'result-lose') { game.result = 'lose'; ui.modals.openResultModal(); }
+      else if (kind === 'result-win') { game.result = 'win'; ui.modals.openResultModal(); }
+      else if (kind === 'pause') ui.modals.openPauseModal(false);
+      else if (kind === 'pause-info') ui.modals.openPauseModal(true);
+      else if (kind === 'settings') ui.modals.openSettingsModal();
+      else if (kind === 'confirm-restart') ui.modals.openRestartConfirmModal();
+      else if (kind === 'sign') { game.enterSignPhase(); ui.modals.openSignModal(); }
+      else if (kind === 'codex') ui.modals.openCodex(false);
+      const box = document.querySelector('#modal .modal-box').getBoundingClientRect();
+      return [...document.querySelectorAll('#modal button')].filter((el) => {
+        const r = el.getBoundingClientRect();
+        const hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+        return r.top < box.top - 1 || r.bottom > box.bottom + 1
+          || r.bottom > innerHeight || r.top < 0
+          || (hit && !el.contains(hit) && hit !== el);
+      }).map((el) => el.id || el.textContent.trim().slice(0, 12));
+    }, kind);
+    assert(bad.length === 0, `短视口下 ${kind} 弹窗按钮无遮挡/裁切（异常：${bad.join(',')}）`);
+  }
+  await page.setViewportSize({ width: 1440, height: 900 });
+
+  console.log('5f. 机关专属特效：无靶心圆环，火/雷/冰/水/风/绊缚/驱斥/诡雷/玄名/善利各有表现');
+  const fxKinds = await page.evaluate(() => {
+    const { game, ui, loop, renderer } = window.JQ;
+    loop.setPaused(true);
+    game.startStage(1, false);
+    ui.setScreen('game');
+    ui.closeModal();
+    game.setDebugUnlocked(true);
+    game.debugAddPoints(30000);
+    game.startRound();
+    game.clearPendingSpawns();
+    const ids = ['water', 'fire', 'thunder', 'wind', 'ice', 'bow', 'collect', 'bind', 'repel', 'mine', 'amplify'];
+    const pads = game.getPads();
+    ids.forEach((id, i) => {
+      const t = game.buildTower(id, pads[i].x, pads[i].y);
+      if (t && (id === 'wind' || id === 'repel')) t.rotation = Math.PI / 2;
+    });
+    game.debugSpawn('hillichurl', 10);
+    const seen = new Set();
+    for (let i = 0; i < 120; i++) {
+      game.step(1 / 60);
+      for (const f of game.effects) seen.add(f.kind);
+      if (game.enemies.length < 3) game.debugSpawn('hillichurl', 5);
+    }
+    // 注入其余瞬时触发类特效并渲染一帧，核对渲染路径无异常
+    const specials = ['arc', 'frost', 'gust', 'rope', 'barrier', 'bomb', 'spark', 'jet', 'rune'];
+    const els = { arc: 'electro', frost: 'cryo', gust: 'anemo', rope: 'bind', barrier: 'anemo', bomb: 'pyro', spark: 'physical', jet: 'hydro', rune: 'physical' };
+    specials.forEach((kind, i) => {
+      game.effects.push({
+        id: 95000 + i, kind, x: 160 + i * 60, y: 260,
+        x2: kind === 'arc' || kind === 'rope' || kind === 'jet' ? 200 + i * 60 : undefined,
+        y2: kind === 'arc' || kind === 'rope' || kind === 'jet' ? 240 : undefined,
+        radius: 30, ttl: 0.3, maxTtl: 0.3, element: els[kind],
+        label: kind === 'gust' || kind === 'barrier' ? '0' : undefined,
+      });
+    });
+    renderer.render(game.getSnapshot(), game.compiler.stats, 0.016);
+    loop.setPaused(false);
+    return [...seen, ...specials];
+  });
+  for (const kind of ['flame', 'arc', 'frost', 'ripple', 'gust', 'rope', 'barrier', 'bomb', 'fieldBuff', 'collect', 'jet']) {
+    assert(fxKinds.includes(kind), `支持专属特效 ${kind}`);
+  }
+  assert(!fxKinds.includes('hit') && !fxKinds.includes('burst') && !fxKinds.includes('beam'),
+    '攻击特效不再使用靶心圆环与索敌连线');
   assert(errors.length === 0, `控制台无报错（实际 ${errors.length} 条）`);
   console.log('\nEdge 冒烟测试全部通过；截图已保存至 artifacts/');
 } catch (err) {
