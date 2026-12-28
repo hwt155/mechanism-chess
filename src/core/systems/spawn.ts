@@ -8,6 +8,12 @@ export interface SpawnRequest {
   pathIndex: number;
   hpMul: number;
   talents: string[];
+  /** 首领档位；普通敌人省略。 */
+  bossTier?: 'mini' | 'major';
+  /** 覆盖默认护盾比例（maxHp × 0.5）。 */
+  shieldRatio?: number;
+  /** 漏怪时额外扣除的完整值。 */
+  leakDamage?: number;
 }
 
 export interface SpawnContext {
@@ -56,13 +62,14 @@ export function buildRuntimeEnemy(spawn: SpawnRequest, ctx: SpawnContext): Runti
     : def.shield === 'random'
       ? ['pyro', 'hydro', 'cryo', 'electro'][Math.floor(ctx.rng() * 4)]
       : def.shield;
-  const shieldHp = shieldEl ? maxHp * 0.5 * mod.shieldMul : 0;
+  const shieldHp = shieldEl ? maxHp * (spawn.shieldRatio ?? 0.5) * mod.shieldMul : 0;
   const shield = shieldEl ? { element: shieldEl, hp: shieldHp, maxHp: shieldHp } : null;
 
   return {
     id: ctx.nextId(), defId: def.id, name: def.name, hp: maxHp, maxHp,
     speed: def.speed * mod.speedMul, radius: def.radius, shield, points: def.points,
-    signExp: def.signExp ?? 10, boss: !!def.boss, pathIndex, segT: 0, progress: 0,
+    signExp: def.signExp ?? 10, boss: !!def.boss, bossTier: spawn.bossTier ?? null,
+    visualOf: def.visualOf, pathIndex, segT: 0, progress: 0,
     x: c * cell + cell / 2, y: r * cell + cell / 2,
     auras: new Map(), frozenTimer: 0, bindTimer: 0, slowFactor: 1, slowTimer: 0,
     allResDown: 0, allResTimer: 0, anemoResStacks: 0, anemoResTimer: 0, fieldDots: [],
@@ -70,7 +77,7 @@ export function buildRuntimeEnemy(spawn: SpawnRequest, ctx: SpawnContext): Runti
     dotDps: 0, dotElement: '', healTimer: 0, healRatio: def.talent === 'healAura' ? (def.healRatio ?? 0.2) : 0,
     regenPerSec: mod.regenPerSec, defAdd: mod.defAdd + stats.enemyDefAdd,
     markTimer: 0, markBonus: 0, defDownTimer: 0, defDown: 0,
-    coreDamageAdd: mod.coreDamageAdd + stats.leakDamageAdd, shieldMul: mod.shieldMul,
+    coreDamageAdd: mod.coreDamageAdd + (spawn.leakDamage ?? 0) + stats.leakDamageAdd, shieldMul: mod.shieldMul,
     talents, alive: true, reachedCore: false,
   };
 }

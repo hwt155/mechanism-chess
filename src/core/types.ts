@@ -39,6 +39,10 @@ export interface RuntimeEnemy {
   /** 击杀该敌人发放的局内灵签经验。 */
   signExp: number;
   boss: boolean;
+  /** 首领档位：mini 小首领 / major 大首领 / null 普通敌人。 */
+  bossTier: 'mini' | 'major' | null;
+  /** 小首领复用的基础敌人原型 id（渲染用）。 */
+  visualOf?: string;
   pathIndex: number;
   segT: number;
   progress: number;
@@ -151,6 +155,12 @@ export interface PendingSpawn {
   pathIndex: number;
   hpMul: number;
   talents: string[];
+  /** 首领档位；普通敌人省略。 */
+  bossTier?: 'mini' | 'major';
+  /** 覆盖默认护盾比例（maxHp × 0.5）。 */
+  shieldRatio?: number;
+  /** 漏怪时额外扣除的完整值。 */
+  leakDamage?: number;
 }
 
 export interface SignChoice {
