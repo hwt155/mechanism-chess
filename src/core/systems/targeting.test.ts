@@ -12,7 +12,7 @@ function store(): SaveStore {
 function fakeEnemy(id: number, hp: number, progress: number, x = 0, y = 0): RuntimeEnemy {
   return {
     id, defId: 'hillichurl', name: '丘丘人', hp, maxHp: 10000,
-    speed: 40, radius: 11, shield: null, points: 25, signExp: 10, boss: false,
+    speed: 40, radius: 11, shield: null, points: 25, signExp: 10, boss: false, bossTier: null,
     pathIndex: 0, segT: 0, progress, x, y,
     auras: new Map(), frozenTimer: 0, bindTimer: 0, slowFactor: 1, slowTimer: 0,
     allResDown: 0, allResTimer: 0, anemoResStacks: 0, anemoResTimer: 0, fieldDots: [],
@@ -65,13 +65,13 @@ describe('对局集火与战斗帧索敌', () => {
       e.frozenTimer = 10;
       e.x = pad.x + 40;
       e.y = pad.y + 20;
-      e.maxHp = 10000;
+      e.maxHp = 1000;
     }
     high.id = 9001;
-    high.hp = 8000;
+    high.hp = 800;
     high.progress = 100;
     low.id = 9002;
-    low.hp = 1000;
+    low.hp = 100;
     low.progress = 10;
     return { g, tower, pad, high, low };
   }
@@ -80,8 +80,8 @@ describe('对局集火与战斗帧索敌', () => {
     const { g, high, low } = setup();
     g.combat.enemyHash.rebuild(g.enemies);
     g.step(1 / 60);
-    expect(low.hp).toBeLessThan(1000);
-    expect(high.hp).toBe(8000);
+    expect(low.hp).toBeLessThan(100);
+    expect(high.hp).toBe(800);
     expect(g.focusEnemyId).toBeNull();
   });
 
@@ -98,8 +98,8 @@ describe('对局集火与战斗帧索敌', () => {
     expect(g.toggleFocusAt(high.x, high.y)).toBe(true);
     expect(g.focusEnemyId).toBe(high.id);
     g.step(1 / 60);
-    expect(high.hp).toBeLessThan(8000);
-    expect(low.hp).toBe(1000);
+    expect(high.hp).toBeLessThan(800);
+    expect(low.hp).toBe(100);
 
     expect(g.toggleFocusAt(high.x, high.y)).toBe(true);
     expect(g.focusEnemyId).toBeNull();

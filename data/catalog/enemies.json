@@ -3,19 +3,26 @@
     "name": "机关棋谭·灵妙之局 敌人、天赋与护盾克制",
     "version": "1.0",
     "source": "玩家攻略整理；具体 HP/移速为复刻取值，集中配置便于调整",
-    "notes": ["敌人组合、天赋、最终敌人每局随机；护盾存在时非克制元素伤害按25%结算，克制元素×2并快速削盾。"]
+    "notes": [
+      "敌人组合、天赋、最终敌人每局随机；护盾存在时非克制元素伤害按25%结算，克制元素×2并快速削盾。",
+      "基础血量按前期几十上百设计（与 towers.json 的 combatDamageScale=0.003 配套），无限模式随波次按 progression.json 的灵签感知曲线递增。"
+    ]
   },
   "enemies": [
-    { "id": "hillichurl", "name": "丘丘人", "hp": 2600, "speed": 42, "radius": 11, "shield": null, "points": 25, "signExp": 10, "tags": ["small", "basic"] },
-    { "id": "archer", "name": "丘丘弓手", "hp": 2200, "speed": 46, "radius": 10, "shield": null, "points": 25, "signExp": 10, "tags": ["small", "basic"] },
-    { "id": "shaman", "name": "丘丘萨满", "hp": 3000, "speed": 58, "radius": 11, "shield": null, "points": 40, "signExp": 15, "talent": "healAura", "healInterval": 15, "healRatio": 0.20, "tags": ["small", "support"] },
-    { "id": "brute", "name": "丘丘暴徒", "hp": 7000, "speed": 36, "radius": 15, "shield": "random", "points": 80, "signExp": 30, "tags": ["medium", "shielded"] },
-    { "id": "abyssMage", "name": "深渊法师", "hp": 6500, "speed": 34, "radius": 13, "shield": "random", "points": 90, "signExp": 30, "talent": "elementAura", "tags": ["medium", "shielded", "aura"] },
-    { "id": "ruinGuard", "name": "遗迹守卫", "hp": 16000, "speed": 28, "radius": 18, "shield": "geo", "points": 150, "signExp": 50, "tags": ["large", "mechanism", "bossCandidate"] },
-    { "id": "ruinHunter", "name": "遗迹猎者", "hp": 12000, "speed": 70, "radius": 14, "shield": null, "points": 150, "signExp": 50, "tags": ["large", "fast", "mechanism", "bossCandidate"] },
-    { "id": "bossCryo", "name": "丘丘霜铠王", "hp": 28000, "speed": 30, "radius": 20, "shield": "cryo", "points": 300, "signExp": 150, "boss": true, "tags": ["boss", "shielded"] },
-    { "id": "bossGeo", "name": "丘丘岩盔王", "hp": 32000, "speed": 28, "radius": 21, "shield": "geo", "points": 300, "signExp": 150, "boss": true, "tags": ["boss", "shielded"] },
-    { "id": "bossElectro", "name": "丘丘雷兜王", "hp": 30000, "speed": 32, "radius": 20, "shield": "electro", "points": 300, "signExp": 150, "boss": true, "tags": ["boss", "shielded"] }
+    { "id": "hillichurl", "name": "丘丘人", "hp": 150, "speed": 42, "radius": 11, "shield": null, "points": 25, "signExp": 10, "tags": ["small", "basic"] },
+    { "id": "archer", "name": "丘丘弓手", "hp": 130, "speed": 46, "radius": 10, "shield": null, "points": 25, "signExp": 10, "tags": ["small", "basic"] },
+    { "id": "shaman", "name": "丘丘萨满", "hp": 170, "speed": 58, "radius": 11, "shield": null, "points": 40, "signExp": 15, "talent": "healAura", "healInterval": 15, "healRatio": 0.20, "tags": ["small", "support"] },
+    { "id": "brute", "name": "丘丘暴徒", "hp": 380, "speed": 36, "radius": 15, "shield": "random", "points": 80, "signExp": 30, "tags": ["medium", "shielded", "elite"] },
+    { "id": "abyssMage", "name": "深渊法师", "hp": 360, "speed": 34, "radius": 13, "shield": "random", "points": 90, "signExp": 30, "talent": "elementAura", "tags": ["medium", "shielded", "aura", "elite"] },
+    { "id": "ruinGuard", "name": "遗迹守卫", "hp": 850, "speed": 28, "radius": 18, "shield": "geo", "points": 150, "signExp": 50, "tags": ["large", "mechanism", "bossCandidate", "elite"] },
+    { "id": "ruinHunter", "name": "遗迹猎者", "hp": 650, "speed": 70, "radius": 14, "shield": null, "points": 150, "signExp": 50, "tags": ["large", "fast", "mechanism", "bossCandidate", "elite"] },
+    { "id": "bossCryo", "name": "丘丘霜铠王", "hp": 1400, "speed": 30, "radius": 20, "shield": "cryo", "points": 300, "signExp": 150, "boss": true, "bossTier": "major", "leakDamage": 2, "tags": ["boss", "shielded"] },
+    { "id": "bossGeo", "name": "丘丘岩盔王", "hp": 1600, "speed": 28, "radius": 21, "shield": "geo", "points": 300, "signExp": 150, "boss": true, "bossTier": "major", "leakDamage": 2, "tags": ["boss", "shielded"] },
+    { "id": "bossElectro", "name": "丘丘雷兜王", "hp": 1500, "speed": 32, "radius": 20, "shield": "electro", "points": 300, "signExp": 150, "boss": true, "bossTier": "major", "leakDamage": 2, "tags": ["boss", "shielded"] },
+    { "id": "miniBrute", "name": "丘丘暴徒·镇岩", "hp": 420, "speed": 36, "radius": 17, "shield": "random", "points": 120, "signExp": 60, "boss": true, "bossTier": "mini", "leakDamage": 1, "visualOf": "brute", "tags": ["miniBoss", "shielded"] },
+    { "id": "miniAbyssMage", "name": "深渊法师·蚀术", "hp": 400, "speed": 34, "radius": 15, "shield": "random", "points": 120, "signExp": 60, "talent": "elementAura", "boss": true, "bossTier": "mini", "leakDamage": 1, "visualOf": "abyssMage", "tags": ["miniBoss", "shielded", "aura"] },
+    { "id": "miniRuinGuard", "name": "遗迹守卫·磐壳", "hp": 470, "speed": 28, "radius": 20, "shield": "geo", "points": 140, "signExp": 60, "boss": true, "bossTier": "mini", "leakDamage": 1, "visualOf": "ruinGuard", "tags": ["miniBoss", "shielded"] },
+    { "id": "miniRuinHunter", "name": "遗迹猎者·掠空", "hp": 380, "speed": 60, "radius": 16, "shield": null, "points": 140, "signExp": 60, "boss": true, "bossTier": "mini", "leakDamage": 1, "visualOf": "ruinHunter", "tags": ["miniBoss", "fast"] }
   ],
   "talents": [
     { "id": "hp", "name": "生命提升", "desc": "生命值+25%", "mod": { "hpMul": 1.25 } },
