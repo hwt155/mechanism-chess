@@ -181,6 +181,7 @@
   border: 3px solid var(--wood-deep); border-radius: 16px;
   box-shadow: 0 5px 0 var(--wood-2), 0 12px 24px rgba(40,30,12,0.3);
   font-size: 11px; font-weight: 800; color: var(--wood-dark);
+  max-width: 94vw; box-sizing: border-box;
 }
 .popover[data-arrow-side="bottom"]::after {
   content: ""; position: absolute; bottom: -11px; left: var(--arrow-x, 22px);
@@ -205,23 +206,23 @@
 .pop-remove { display: flex; gap: 8px; align-items: center; }
 .pop-title { display: inline-flex; align-items: center; gap: 4px; padding-right: 4px; font-size: 12px; font-weight: 900; }
 .pop-title img { width: 22px; height: 22px; object-fit: contain; }
-.pop-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 7px; font-size: 13px; font-weight: 900; }
+.pop-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 8px; font-size: 14px; font-weight: 900; }
 .icon-close.mini { width: 22px; height: 22px; font-size: 11px; }
-.pop-build { width: min(380px, 92vw); }
-.build-grid { display: grid; grid-template-columns: repeat(6, 1fr); gap: 6px; }
+.pop-build { width: min(420px, 94vw); }
+.build-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
 .build-card {
-  position: relative; padding: 4px 2px; border-radius: 11px;
+  position: relative; min-width: 0; padding: 7px 3px 6px; border-radius: 12px;
   border: 2px solid var(--wood-2); background: linear-gradient(180deg, #fffef8, #ffe8bf);
   color: var(--wood-dark); cursor: pointer; display: flex; flex-direction: column; align-items: center;
   box-shadow: 0 3px 0 var(--wood-2); transition: transform .1s, box-shadow .1s, border-color .1s;
 }
 .build-card:hover:not(.disabled) { transform: translateY(-3px); border-color: var(--green-deep); box-shadow: 0 5px 0 var(--green-deep); }
 .build-card.disabled { opacity: 0.42; filter: grayscale(0.65); cursor: not-allowed; }
-.build-icon { width: 34px; height: 34px; object-fit: contain; }
-.build-card .b-name { font-size: 9px; font-weight: 900; white-space: nowrap; }
-.build-card .b-cost { font-size: 9px; font-weight: 900; color: #a45e12; }
-.build-card .b-cost::before { content: "●"; color: #ffc93c; font-size: 8px; margin-right: 2px; }
-.build-card .b-lock { position: absolute; top: 1px; right: 2px; font-size: 8px; color: var(--red-deep); font-weight: 900; }
+.build-icon { width: 46px; height: 46px; object-fit: contain; }
+.build-card .b-name { font-size: 11px; font-weight: 900; white-space: nowrap; }
+.build-card .b-cost { font-size: 10px; font-weight: 900; color: #a45e12; }
+.build-card .b-cost::before { content: "●"; color: #ffc93c; font-size: 9px; margin-right: 2px; }
+.build-card .b-lock { position: absolute; top: 2px; right: 3px; font-size: 9px; color: var(--red-deep); font-weight: 900; }
 
 .wave-countdown {
   position: absolute; top: 70px; left: 50%; transform: translateX(-50%); z-index: 9;

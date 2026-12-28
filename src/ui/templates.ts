@@ -92,7 +92,7 @@ export function buildPopoverHtml(game: GameCore): string {
       const poor = t.cost > game.points;
       return `<button class="build-card ${locked || poor ? 'disabled' : ''}" data-build="${t.id}" title="${t.name} · ${t.cost}点 · Lv.${t.unlockLv}\n${t.desc}">
         <img class="build-icon" src="${towerIcon(t.id)}" alt="${t.name}" />
-        <span class="b-name">${t.name.replace(/^奇术机关·/, '')}</span>
+        <span class="b-name">${t.name.replace(/^.+?·/, '')}</span>
         <span class="b-cost">${t.cost}</span>
         ${locked ? `<span class="b-lock">Lv.${t.unlockLv}</span>` : ''}
       </button>`;

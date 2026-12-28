@@ -275,11 +275,16 @@ export class AppUI implements ModalHost, DebugHost {
     const ph = pop.offsetHeight;
     const left = Math.max(8, Math.min(window.innerWidth - pw - 8, anchor.x - pw / 2));
     const above = anchor.y - ph - 24;
-    const top = above > 66 ? above : Math.min(window.innerHeight - ph - 8, anchor.y + 26);
+    const spaceAbove = anchor.y - 66;
+    const spaceBelow = window.innerHeight - anchor.y - 8;
+    const placeAbove = ph + 24 <= spaceAbove || (ph + 24 > spaceBelow && spaceAbove >= spaceBelow);
+    const top = placeAbove
+      ? Math.max(8, above)
+      : Math.max(8, Math.min(window.innerHeight - ph - 8, anchor.y + 26));
     pop.style.left = `${left}px`;
     pop.style.top = `${top}px`;
     pop.style.setProperty('--arrow-x', `${Math.max(12, Math.min(pw - 24, anchor.x - left - 9))}px`);
-    pop.dataset.arrowSide = above > 66 ? 'bottom' : 'top';
+    pop.dataset.arrowSide = placeAbove ? 'bottom' : 'top';
   }
 
   /** 点击空安置点：弹出 11 机关选择盘，点选后直接吸附建造在该点。 */
