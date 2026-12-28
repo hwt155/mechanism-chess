@@ -8,6 +8,7 @@ import { drawEnemy } from './enemyPainter';
 import { drawFocusLock } from './focusPainter';
 import { drawReactionShape } from './reactionShapes';
 import { drawEffect as drawCombatEffect, drawProjectile as drawCombatProjectile, drawTowerAura } from './combatFx';
+import { drawSkillField } from './skillFx';
 import { emptyCompilerStats, resolveSignTower } from './towerHelpers';
 import {
   ELEMENT_COLOR, ELEMENT_ICON_ID,
@@ -297,23 +298,9 @@ export class PixiRenderer implements RenderContext {
     const g = this.acquire();
 
     if (fx.kind === 'skill') {
-      // 生效边界严格等于 fx.radius（与实际命中半径、选中预览共用同一数值），用旋转符瓣替代靶心圆
-      const r = fx.radius;
-      const rot = this.elapsed * 0.9;
-      g.circle(fx.x, fx.y, r).fill({ color: col, alpha: alpha * 0.1 });
-      for (let k = 0; k < 6; k++) {
-        const ang = rot + k * Math.PI / 3;
-        g.arc(fx.x, fx.y, r, ang, ang + 0.55)
-          .stroke({ width: 3, color: col, alpha: alpha * 0.9 });
-        g.arc(fx.x, fx.y, r * 0.72, ang + 0.25, ang + 0.75)
-          .stroke({ width: 1.6, color: 0xfff4d6, alpha: alpha * 0.65 });
-        const gx = fx.x + Math.cos(ang) * r;
-        const gy = fx.y + Math.sin(ang) * r;
-        g.poly([gx, gy - 4, gx + 4, gy, gx, gy + 4, gx - 4, gy])
-          .fill({ color: 0xfff4d6, alpha: alpha * 0.9 });
-      }
+      // 生效边界严格等于 fx.radius（与实际命中半径、选中预览共用同一数值），并按元素绘制专属法阵
+      drawSkillField(g, fx.element, fx.x, fx.y, fx.radius, alpha, this.elapsed);
       this.fxLayer.addChild(g);
-      this.sprite(this.elementTextures.get(ELEMENT_ICON_ID[fx.element] ?? ''), fx.x, fx.y, 32, alpha * 0.95);
       return;
     }
 
@@ -382,27 +369,15 @@ export class PixiRenderer implements RenderContext {
         g.circle(this.hover.x, this.hover.y, range).fill({ color: col, alpha: 0.06 });
       }
     } else if (this.hover?.skill) {
-      // 选中预览半径严格等于 GameCore.skillRadius()
+      // 选中预览半径严格等于 GameCore.skillRadius()，且与生效法阵共用元素专属绘制
       const radius = SKILL_RADIUS + this.compilerStats().global.skillRadiusAdd;
-      const col = ELEMENT_COLOR[this.hover.skill] ?? 0xffffff;
-      const rot = this.elapsed * 0.9;
-      g.circle(this.hover.x, this.hover.y, radius).fill({ color: col, alpha: 0.12 })
-        .stroke({ width: 2.2, color: col, alpha: 0.95 });
-      g.circle(this.hover.x, this.hover.y, radius * 0.72).stroke({ width: 1.2, color: 0xfff0c4, alpha: 0.65 });
-      for (let k = 0; k < 6; k++) {
-        const ang = rot + k * Math.PI / 3;
-        g.moveTo(this.hover.x + Math.cos(ang) * radius * 0.9, this.hover.y + Math.sin(ang) * radius * 0.9);
-        g.arc(this.hover.x, this.hover.y, radius * 0.9, ang, ang + 0.45)
-          .stroke({ width: 3, color: col, alpha: 0.9 });
-      }
+      drawSkillField(g, this.hover.skill, this.hover.x, this.hover.y, radius, 0.72, this.elapsed);
       for (const e of snap.enemies) {
         if (Math.hypot(e.x - this.hover.x, e.y - this.hover.y) <= radius) {
           g.circle(e.x, e.y, e.radius + 5).stroke({ width: 2, color: 0xffe9a8, alpha: 0.95 });
         }
       }
       this.overlayLayer.addChild(g);
-      this.sprite(this.elementTextures.get(ELEMENT_ICON_ID[this.hover.skill] ?? ''),
-        this.hover.x, this.hover.y, 28, 0.9, this.overlayLayer);
       return;
     }
     this.overlayLayer.addChild(g);
