@@ -87,13 +87,14 @@ export function replaceTower(ctx: TowerState, id: number, defId: string): boolea
   return true;
 }
 
-/** 旋转可旋转机关 45°，供弓箭等定向机关调整朝向。 */
-export function rotateTower(ctx: TowerState, id: number): boolean {
+/** 旋转可旋转机关（风住尘香 / 驱斥）90°：dir=1 顺时针、-1 逆时针。 */
+export function rotateTower(ctx: TowerState, id: number, dir: 1 | -1 = 1): boolean {
   const t = ctx.towers.find((x) => x.id === id);
   if (!t) return false;
   const def = ctx.registry.towerById.get(t.defId);
   if (!def?.rotatable) return false;
-  t.rotation = (t.rotation + Math.PI / 4) % (Math.PI * 2);
+  const step = (Math.PI / 2) * dir;
+  t.rotation = ((t.rotation + step) % (Math.PI * 2) + Math.PI * 2) % (Math.PI * 2);
   return true;
 }
 

@@ -424,8 +424,8 @@ export class GameCore implements TowerState, SignFlowState, DebugHost {
   /** 原位改建机关。 */
   replaceTower(id: number, defId: string): boolean { return replaceTower(this, id, defId); }
 
-  /** 旋转可旋转机关。 */
-  rotateTower(id: number): boolean { return rotateTower(this, id); }
+  /** 旋转可旋转机关 90°（dir=1 顺时针、-1 逆时针）。 */
+  rotateTower(id: number, dir: 1 | -1 = 1): boolean { return rotateTower(this, id, dir); }
 
   /** 计算指定机关的有效射程。 */
   towerRange(defId: string): number { return towerRange(this, defId); }

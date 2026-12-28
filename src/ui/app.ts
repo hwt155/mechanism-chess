@@ -299,6 +299,7 @@ export class AppUI implements ModalHost, DebugHost {
     pop.innerHTML = buildPopoverHtml(this.game);
     this.placePopover(pop, anchor);
     pop.onclick = (ev) => {
+      ev.stopPropagation();
       if ((ev.target as HTMLElement).closest('#pop-close')) { this.hidePopover(); return; }
       const btn = (ev.target as HTMLElement).closest<HTMLButtonElement>('[data-build]');
       if (!btn) return;
@@ -315,7 +316,7 @@ export class AppUI implements ModalHost, DebugHost {
     };
   }
 
-  /** 点击已有棋子：保卫萝卜式铲除气泡，仅保留铲除并返还 80% 奇术点。 */
+  /** 点击已有棋子：保卫萝卜式操作气泡，风/驱斥提供左右 90° 转向，另有铲除返还 80%。 */
   private showTowerPopover(id: number): void {
     const pop = $('tower-popover');
     const t = this.game.towers.find((x) => x.id === id);
@@ -323,12 +324,26 @@ export class AppUI implements ModalHost, DebugHost {
     if (!t) return;
     const refund = Math.round((def?.cost ?? 0) * 0.8);
     const anchor = this.renderer.worldToScreen(t.x, t.y);
-    pop.className = 'popover pop-remove';
+    const rotatable = !!def?.rotatable;
+    pop.className = rotatable ? 'popover pop-remove pop-rotate' : 'popover pop-remove';
     pop.innerHTML = `<span class="pop-title"><img src="${towerIcon(t.defId)}" alt="" />${def?.name ?? '机关'}</span>
+      ${rotatable ? `<span class="pop-rot-actions">
+        <button class="btn mini" data-act="rot-ccw" title="逆时针旋转 90°">⟲ 左转 90°</button>
+        <button class="btn mini" data-act="rot-cw" title="顺时针旋转 90°">⟳ 右转 90°</button>
+      </span>` : ''}
       <button class="btn mini danger" data-act="remove" title="铲除机关并返还奇术点">🗑 铲除 +${refund}</button>`;
     this.placePopover(pop, anchor);
     pop.onclick = (ev) => {
+      // 阻止冒泡到画布：旋转后重绘气泡会使 ev.target 脱离 DOM，导致画布误判为空地点击
+      ev.stopPropagation();
       const act = (ev.target as HTMLElement).closest<HTMLButtonElement>('[data-act]')?.dataset.act;
+      if (act === 'rot-ccw' || act === 'rot-cw') {
+        if (this.game.rotateTower(id, act === 'rot-cw' ? 1 : -1)) {
+          this.showTowerPopover(id);
+          this.refresh();
+        }
+        return;
+      }
       if (act !== 'remove') return;
       this.game.removeTower(id);
       this.hidePopover();

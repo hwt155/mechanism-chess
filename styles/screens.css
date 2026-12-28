@@ -203,9 +203,17 @@
   border-width: 0 7px 8px 7px; border-style: solid;
   border-color: transparent transparent var(--cream) transparent;
 }
-.pop-remove { display: flex; gap: 8px; align-items: center; }
 .pop-title { display: inline-flex; align-items: center; gap: 4px; padding-right: 4px; font-size: 12px; font-weight: 900; }
 .pop-title img { width: 22px; height: 22px; object-fit: contain; }
+/* 点击机关操作气泡：标题与操作按钮纵向单列排列 */
+.pop-remove {
+  display: flex; flex-direction: column; align-items: stretch; gap: 6px;
+  min-width: 132px;
+}
+.pop-rotate { flex-wrap: nowrap; max-width: none; }
+.pop-rot-actions { display: flex; flex-direction: column; gap: 6px; }
+.pop-remove .pop-title { justify-content: center; padding-right: 0; padding-bottom: 2px; }
+.pop-remove .btn.mini { width: 100%; padding: 5px 10px; }
 .pop-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 8px; font-size: 14px; font-weight: 900; }
 .icon-close.mini { width: 22px; height: 22px; font-size: 11px; }
 .pop-build { width: min(420px, 94vw); }
