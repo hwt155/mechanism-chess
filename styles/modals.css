@@ -47,15 +47,27 @@
   text-shadow: 0 1.5px 0 #fff;
 }
 .modal-box .sub { color: var(--muted); font-size: 13px; font-weight: 700; margin-bottom: 14px; }
-.pause-box .modal-head { border-bottom: none; margin-bottom: 0; padding-bottom: 4px; }
-.pause-box .modal-head h2 { flex: 1; text-align: center; margin: 0; }
+.pause-box .modal-head { position: relative; justify-content: center; border-bottom: none; margin-bottom: 0; padding-bottom: 4px; }
+.pause-box .modal-head h2 { text-align: center; margin: 0; }
+.pause-box .modal-head .modal-close { position: absolute; top: 18px; right: 0; }
+/* 确认类弹窗规范：主题色背景 + 确认按钮居右（详见 .workbuddy/skills/jgqt-dev/SKILL.md） */
+.confirm-box {
+  width: min(420px, 92vw); text-align: center;
+  background: linear-gradient(180deg, #fff5dc, #ffe2ad);
+}
+.confirm-box .modal-head { position: relative; justify-content: center; border-bottom: none; margin-bottom: 0; padding-bottom: 4px; }
+.confirm-box .modal-head .modal-close { position: absolute; top: 18px; right: 0; }
+.confirm-box .modal-foot { border-top: none; }
+.confirm-text { color: var(--wood-dark); font-size: 14px; font-weight: 700; line-height: 1.7; padding: 8px 0 4px; }
+.confirm-box .modal-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.confirm-box .modal-actions .btn { min-width: 0; width: 100%; }
 .choice-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 14px; }
 .choice-card .c-name { font-size: 14px; font-weight: 900; margin-bottom: 4px; }
 .choice-card .c-effect { color: var(--text); font-size: 11px; line-height: 1.45; min-height: 32px; }
 .choice-card .c-target-detail { margin-top: 6px; font-size: 11px; color: #3d7a26; background: #effae8; padding: 4px 8px; border-radius: 9px; }
 .choice-card .c-cost { margin-top: 6px; color: var(--orange-deep); font-weight: 900; }
 .choice-card .c-gui { margin-top: 6px; color: var(--red-deep); font-size: 11px; }
-.modal-actions { display: flex; gap: 10px; margin-top: 16px; flex-wrap: wrap; }
+.modal-actions { display: flex; gap: 10px; flex-wrap: wrap; }
 
 .codex-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(290px, 1fr)); gap: 11px; }
 
@@ -67,10 +79,10 @@
 
 /* 暂停弹窗与设置弹窗 */
 .pause-box { width: min(400px, 92vw); max-height: 92vh; text-align: center; }
-.pause-box .modal-scroll { overflow: visible; padding-bottom: 4px; }
+.pause-box .modal-scroll { overflow-y: auto; padding-bottom: 4px; }
 .pause-actions { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; margin-top: 16px; }
-.pause-actions .btn:first-child { grid-column: 1 / -1; }
-.pause-actions .btn:last-child { grid-column: 1 / -1; }
+/* 继续与重新开始依次独占整行，其余入口两列排布，退出对局独占末行 */
+.pause-actions .btn:nth-child(-n+2), .pause-actions .btn:last-child { grid-column: 1 / -1; }
 .pause-actions .btn { padding: 10px 14px; font-size: 14px; }
 .settings-box { width: min(420px, 92vw); }
 .settings-list { display: flex; flex-direction: column; gap: 9px; margin-top: 14px; }

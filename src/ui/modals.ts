@@ -65,6 +65,7 @@ export class ModalController {
         this.resumeFromPause();
         break;
       case 'settings':
+      case 'confirm-restart':
         this.openPauseModal(false);
         break;
       case 'codex':
@@ -92,6 +93,7 @@ export class ModalController {
     const body = showInfo ? infoRowsHtml(this.game) : `
       <div class="pause-actions">
         <button class="btn primary" id="pause-resume">▶ 继续</button>
+        <button class="btn" id="pause-restart">↻ 重新开始</button>
         <button class="btn" id="pause-info">ⓘ 对局信息</button>
         <button class="btn" id="pause-codex">📖 图鉴</button>
         <button class="btn" id="pause-settings">⚙ 设置</button>
@@ -113,11 +115,34 @@ export class ModalController {
       this.resumeFromPause();
       this.host.setDebugOpen(true);
     });
-    $('pause-back')?.addEventListener('click', () => this.openPauseModal(false));
+    $('pause-restart')?.addEventListener('click', () => this.openRestartConfirmModal());
     $('pause-exit')?.addEventListener('click', () => {
       this.game.returnToMenu();
       this.resumeFromPause();
       this.host.setScreen('stages');
+      this.host.refresh();
+    });
+  }
+
+  /** 重新开始确认弹窗：取消返回暂停菜单，确认则清空进度重开当前整局。 */
+  openRestartConfirmModal(): void {
+    this.modal = 'confirm-restart';
+    $('modal').innerHTML = `<div class="modal-box confirm-box">
+      <div class="modal-head"><h2>重新开始</h2>${CLOSE_ICON}</div>
+      <div class="modal-scroll">
+        <div class="confirm-text">确定要重新开始这一整局吗？当前已建造的机关、已选灵妙签与波次进度都将清空。</div>
+      </div>
+      <div class="modal-foot"><div class="modal-actions">
+        <button class="btn" id="confirm-cancel">取消</button>
+        <button class="btn primary" id="confirm-ok">确认</button>
+      </div></div>
+    </div>`;
+    $('modal').classList.remove('hidden');
+    $('modal-close').addEventListener('click', () => this.openPauseModal(false));
+    $('confirm-cancel').addEventListener('click', () => this.openPauseModal(false));
+    $('confirm-ok').addEventListener('click', () => {
+      this.game.startStage(this.game.stage, this.game.endless);
+      this.resumeFromPause();
       this.host.refresh();
     });
   }

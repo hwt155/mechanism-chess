@@ -22,6 +22,6 @@ export const SKILLS = [
 ];
 
 export type ScreenKind = 'title' | 'stages' | 'game';
-export type ModalKind = 'none' | 'sign' | 'result' | 'codex' | 'pause' | 'pause-info' | 'settings';
+export type ModalKind = 'none' | 'sign' | 'result' | 'codex' | 'pause' | 'pause-info' | 'settings' | 'confirm-restart';
 
 export const $ = (id: string) => document.getElementById(id)!;
