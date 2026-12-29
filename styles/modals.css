@@ -229,26 +229,39 @@
 }
 
 .toast {
-  position: fixed; top: 82px; left: 50%; transform: translateX(-50%);
+  position: fixed; bottom: 26px; left: 50%; transform: translateX(-50%);
+  max-width: 80vw; text-align: center;
   padding: 9px 20px; background: var(--wood-dark); color: var(--cream);
   border: 3px solid #f6d79f; border-radius: 18px; z-index: 60;
   font-weight: 800; box-shadow: 0 5px 16px rgba(40,30,12,0.3);
   pointer-events: none;
 }
+/* 抽签弹窗头部的当前奇术点显示 */
+.modal-head-right { display: flex; align-items: center; gap: 10px; }
+.modal-points {
+  display: inline-flex; align-items: center; gap: 5px; padding: 4px 11px;
+  background: #fff4d1; border: 2px solid var(--wood-deep); border-radius: 14px;
+  color: var(--wood-dark); font-size: 13px; font-weight: 900; white-space: nowrap;
+  box-shadow: 0 2px 0 var(--wood-2);
+}
+.modal-points svg { width: 18px; height: 18px; flex-shrink: 0; }
+.modal-points b { font-size: 15px; color: var(--orange-deep); }
 
 /* ── 可拖动调试面板 ── */
 .debug-panel {
-  position: fixed; right: 16px; bottom: 16px; z-index: 25; width: 420px; max-height: 72vh;
+  position: fixed; right: 16px; bottom: 16px; z-index: 25; width: min(420px, calc(100vw - 24px));
+  max-height: min(72vh, calc(100vh - 24px));
   padding: 0 12px 12px; background: #fffaf0; color: var(--wood-dark);
   border: 3px solid var(--wood-deep); border-radius: 18px; overflow: auto;
   box-shadow: 0 6px 0 var(--wood-2), 0 12px 28px rgba(40,30,12,0.3); font-size: 12px;
 }
 .debug-head {
   position: sticky; top: 0; z-index: 1; display: flex; align-items: center; justify-content: space-between;
-  padding: 10px 2px 8px; margin-bottom: 6px; border-bottom: 2px solid #e8c99b;
+  gap: 8px; padding: 10px 2px 8px; margin-bottom: 6px; border-bottom: 2px solid #e8c99b;
   background: #fffaf0; color: var(--wood-dark); font-weight: 900; cursor: grab; user-select: none;
 }
 .debug-head:active { cursor: grabbing; }
+.debug-head-actions { display: flex; align-items: center; gap: 6px; flex-shrink: 0; }
 .icon-close {
   width: 26px; height: 26px; padding: 0; border: 2px solid #a93a33; border-radius: 50%;
   background: linear-gradient(180deg, #ff9a90, #e85b52); color: #fff;
@@ -256,6 +269,27 @@
   cursor: pointer; font-size: 13px; font-weight: 900; line-height: 1;
 }
 .icon-close:hover { filter: brightness(1.08); }
+.icon-mini {
+  width: 26px; height: 26px; padding: 3px; border: 2px solid var(--wood-2); border-radius: 50%;
+  background: linear-gradient(180deg, #fffdf6, #ffe9c2); color: var(--wood-dark);
+  display: flex; align-items: center; justify-content: center;
+  cursor: pointer; line-height: 0;
+}
+.icon-mini svg { width: 16px; height: 16px; }
+.icon-mini:hover { filter: brightness(1.06); border-color: var(--orange-deep); color: var(--orange-deep); }
+/* 折叠后吸附屏幕边缘的调试按钮：3s 后降低透明度，悬浮/拖动时恢复 */
+.debug-collapsed {
+  position: fixed; z-index: 25; width: 42px; height: 42px; padding: 8px;
+  border: 3px solid var(--wood-deep); border-radius: 13px;
+  background: linear-gradient(180deg, #fffdf6, #ffe1a8); color: var(--orange-deep);
+  box-shadow: 0 4px 0 var(--wood-2), 0 8px 18px rgba(40,30,12,0.3);
+  display: flex; align-items: center; justify-content: center;
+  cursor: grab; opacity: 1; transition: opacity .45s ease, transform .12s;
+}
+.debug-collapsed svg { width: 100%; height: 100%; }
+.debug-collapsed.dim { opacity: .38; }
+.debug-collapsed:hover, .debug-collapsed.dragging { opacity: 1; }
+.debug-collapsed:active { cursor: grabbing; transform: scale(.96); }
 .debug-row { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; margin-top: 7px; }
 .debug-switch { display: inline-flex; align-items: center; gap: 10px; cursor: pointer; }
 .debug-panel select { background: #fffdf6; color: var(--wood-dark); border-color: var(--wood-2); max-width: 240px; }
@@ -268,3 +302,95 @@
 .debug-perf-title { color: var(--orange-deep); margin-bottom: 5px; font-family: inherit; font-weight: 900; }
 .debug-perf .row { justify-content: space-between; padding: 3px 7px; background: #fffaf0; border: 1px solid #f0d7ac; color: var(--wood-dark); font-size: 11px; box-shadow: none; }
 .debug-perf .ok { color: var(--green-deep); }
+
+/* 调试选签 / 刷怪多选弹窗：沿用图鉴卡片网格，选中态加粗描边与角标 */
+.debug-picker-box .modal-head { padding-bottom: 8px; margin-bottom: 10px; }
+.dbg-pick-card { position: relative; display: flex; height: 100%; cursor: pointer; }
+.dbg-pick-card > * { flex: 1; min-width: 0; }
+.dbg-pick-card .dbg-pick-check { position: absolute; opacity: 0; pointer-events: none; }
+.dbg-pick-card:hover .codex-card, .dbg-pick-card:hover .sign-card { border-color: var(--wood-2); }
+.dbg-pick-card.selected .codex-card,
+.dbg-pick-card.selected .sign-card {
+  border-color: var(--orange-deep);
+  box-shadow: 0 0 0 2px rgba(232, 132, 24, 0.55), 0 3px 0 var(--wood-2);
+}
+/* 选中蒙层：半透明暖橙覆盖整张卡片，灵签与怪物选中态一致且醒目 */
+.dbg-pick-card.selected::before {
+  content: ""; position: absolute; inset: 0; z-index: 2;
+  border-radius: 14px; background: rgba(232, 132, 24, 0.18);
+  pointer-events: none;
+}
+.dbg-pick-card.selected::after {
+  content: "✓"; position: absolute; top: 8px; right: 8px; z-index: 3;
+  width: 22px; height: 22px; display: flex; align-items: center; justify-content: center;
+  border-radius: 50%; background: var(--orange-deep); color: #fff;
+  font-size: 13px; font-weight: 900; box-shadow: 0 2px 0 #b35912;
+}
+.dbg-pick-card[data-pick-sign].selected::after { top: auto; bottom: 10px; }
+/* 底部已选清单、刷怪个数与右下角确定按钮 */
+.debug-picker-box .modal-foot {
+  margin: 8px -24px -20px; padding: 10px 24px 14px;
+  border-top: none; background: #fff6e4; border-radius: 0 0 20px 20px;
+}
+.dbg-pick-selected { margin-bottom: 8px; }
+.dbg-pick-selected-head {
+  display: flex; align-items: center; gap: 6px; margin-bottom: 6px;
+  color: var(--wood-dark); font-size: 12px; font-weight: 800;
+}
+.dbg-pick-selected-head b { color: var(--orange-deep); font-size: 14px; }
+.dbg-pick-chips {
+  display: flex; flex-wrap: wrap; gap: 6px;
+  max-height: 72px; overflow-y: auto; padding: 2px 4px 2px 0;
+}
+.dbg-pick-chips::-webkit-scrollbar { width: 8px; }
+.dbg-pick-chips::-webkit-scrollbar-thumb { background: #d9b482; border-radius: 8px; }
+.dbg-pick-chip {
+  display: inline-flex; align-items: center; gap: 6px; max-width: 240px;
+  padding: 3px 7px 3px 4px; border: 2px solid #e5c292; border-radius: 999px;
+  background: #fffdf6; color: var(--wood-dark); font-size: 12px; font-weight: 800;
+  cursor: pointer; box-shadow: 0 1px 0 #e5c292;
+}
+.dbg-pick-chip:hover { border-color: var(--orange-deep); background: #fff4dc; }
+.dbg-pick-chip img { width: 24px; height: 24px; object-fit: contain; flex-shrink: 0; border-radius: 6px; }
+.dbg-pick-chip span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dbg-pick-chip b {
+  flex-shrink: 0; width: 16px; height: 16px; border-radius: 50%;
+  display: inline-flex; align-items: center; justify-content: center;
+  background: #f2d6b3; color: var(--wood-dark);
+}
+.dbg-pick-chip b svg { width: 10px; height: 10px; display: block; }
+.dbg-pick-chip b svg path { stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; fill: none; }
+.dbg-pick-chip:hover b { background: #e85b52; color: #fff; }
+.dbg-pick-preview {
+  position: fixed; z-index: 60; width: 340px; max-height: 280px; overflow-y: auto;
+  padding: 4px; pointer-events: none;
+  background: #fffaf0; border: 2px solid var(--wood-deep); border-radius: 14px;
+  box-shadow: 0 10px 28px rgba(30, 25, 10, 0.35);
+}
+.dbg-pick-preview .codex-item.sign-card, .dbg-pick-preview .codex-card { height: auto; }
+.dbg-pick-preview .codex-effect, .dbg-pick-preview .codex-stats { flex: none; overflow: visible; }
+.dbg-pick-bottom { display: flex; align-items: center; justify-content: flex-end; gap: 14px; }
+.dbg-pick-bottom > .btn { min-width: 120px; }
+.dbg-pick-count {
+  margin-right: auto; display: flex; align-items: center; gap: 10px;
+  font-weight: 800; color: var(--wood-dark);
+}
+.dbg-count-box {
+  display: inline-flex; align-items: center; overflow: hidden;
+  border: 2px solid #e2bc88; border-radius: 10px; background: #fffdf6;
+  box-shadow: 0 2px 0 #e8c99b;
+}
+.dbg-count-box .dbg-step {
+  width: 30px; height: 30px; border: none; background: #fff1d6;
+  color: var(--wood-dark); font-size: 16px; font-weight: 900; cursor: pointer;
+  box-shadow: none; border-radius: 0;
+}
+.dbg-count-box .dbg-step:hover { background: #ffdca8; }
+.dbg-count-box input {
+  width: 52px; height: 30px; text-align: center; border: none;
+  border-left: 1px solid #ecd2ad; border-right: 1px solid #ecd2ad;
+  border-radius: 0; background: #fffdf6; font-weight: 900; color: var(--wood-dark);
+  box-shadow: none; -moz-appearance: textfield;
+}
+.dbg-count-box input::-webkit-outer-spin-button,
+.dbg-count-box input::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }

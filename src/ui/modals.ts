@@ -505,6 +505,175 @@ export class ModalController {
     });
   }
 
+  /** 调试多选弹窗：复用图鉴卡片样式，打开即暂停逻辑，支持多选与确定后批量生效。 */
+  openDebugPicker(kind: 'sign' | 'enemy'): void {
+    this.debugPickerKind = kind;
+    this.debugWasPaused = this.loop.isPaused();
+    this.loop.setPaused(true);
+    this.host.audio.setPaused(true);
+    this.modal = kind === 'sign' ? 'debug-sign' : 'debug-enemy';
+    const catalog = this.game.catalog;
+    const isSign = kind === 'sign';
+    const cards = isSign
+      ? catalog.signs.signs.map((s) => `<label class="dbg-pick-card" data-pick-sign="${s.id}">
+          <input type="checkbox" class="dbg-pick-check" value="${s.id}" />
+          ${signCardHtml(s, catalog, { mode: 'codex' })}
+        </label>`).join('')
+      : catalog.enemies.enemies.map((e) => `<label class="dbg-pick-card" data-pick-enemy="${e.id}">
+          <input type="checkbox" class="dbg-pick-check" value="${e.id}" />
+          ${codexEnemyCardHtml(catalog, e, (id) => this.renderer.enemyPreviewDataUrl(id))}
+        </label>`).join('');
+    const itemById = new Map<string, { name: string; icon: string; html: string }>();
+    const preview = (id: string) => this.renderer.enemyPreviewDataUrl(id);
+    if (isSign) {
+      for (const s of catalog.signs.signs) {
+        itemById.set(s.id, {
+          name: displaySignName(s, catalog),
+          icon: signMainIcon(s, resolveSignTarget(s, catalog)),
+          html: signCardHtml(s, catalog, { mode: 'codex' }),
+        });
+      }
+    } else {
+      for (const e of catalog.enemies.enemies) {
+        itemById.set(e.id, {
+          name: e.name,
+          icon: preview(e.id),
+          html: codexEnemyCardHtml(catalog, e, preview),
+        });
+      }
+    }
+    const countRow = isSign ? '' : `<div class="dbg-pick-count">
+      <span>刷怪个数</span>
+      <div class="dbg-count-box">
+        <button type="button" class="dbg-step" id="dbg-count-minus" aria-label="减少个数">−</button>
+        <input type="number" id="dbg-spawn-count" min="1" max="50" value="1" />
+        <button type="button" class="dbg-step" id="dbg-count-plus" aria-label="增加个数">+</button>
+      </div>
+    </div>`;
+    $('modal').innerHTML = `<div class="modal-box codex-box debug-picker-box">
+      <div class="modal-head">
+        <div><h2>${isSign ? '调试选签' : '调试刷怪'}</h2>
+          <div class="sub">可多选 · ${isSign ? '确定后直接获得所选灵妙签' : '确定后按所选种类与个数刷怪'}</div></div>
+        ${CLOSE_ICON}
+      </div>
+      <div class="modal-scroll codex-scroll"><div class="codex-grid${isSign ? ' codex-grid-sign' : ''}">${cards}</div></div>
+      <div class="modal-foot dbg-pick-foot">
+        <div class="dbg-pick-selected hidden" id="dbg-pick-selected">
+          <div class="dbg-pick-selected-head">已选择 <b id="dbg-pick-selected-count">0</b></div>
+          <div class="dbg-pick-chips" id="dbg-pick-chips"></div>
+        </div>
+        <div class="dbg-pick-bottom">
+          ${countRow}
+          <button class="btn primary" id="dbg-picker-ok" disabled>确定</button>
+        </div>
+      </div>
+      <div class="dbg-pick-preview hidden" id="dbg-pick-preview"></div>
+    </div>`;
+    $('modal').classList.remove('hidden');
+    const previewEl = $('dbg-pick-preview');
+    const hidePreview = () => previewEl.classList.add('hidden');
+    const showPreview = (chip: HTMLElement) => {
+      const item = chip.dataset.removeId ? itemById.get(chip.dataset.removeId) : undefined;
+      if (!item) { hidePreview(); return; }
+      previewEl.innerHTML = item.html;
+      previewEl.classList.remove('hidden');
+      const r = chip.getBoundingClientRect();
+      const w = previewEl.offsetWidth;
+      const h = previewEl.offsetHeight;
+      const left = Math.max(12, Math.min(r.left, window.innerWidth - w - 12));
+      const top = r.top - h - 10 >= 12 ? r.top - h - 10 : Math.max(12, Math.min(r.bottom + 10, window.innerHeight - h - 12));
+      previewEl.style.left = `${left}px`;
+      previewEl.style.top = `${top}px`;
+    };
+    const renderSelected = () => {
+      hidePreview();
+      const checked = Array.from($('modal').querySelectorAll<HTMLInputElement>('.dbg-pick-check:checked'))
+        .map((input) => input.value);
+      $('dbg-pick-selected').classList.toggle('hidden', checked.length === 0);
+      $('dbg-picker-ok').toggleAttribute('disabled', checked.length === 0);
+      $('dbg-pick-selected-count').textContent = String(checked.length);
+      $('dbg-pick-chips').innerHTML = checked.map((id) => {
+        const item = itemById.get(id);
+        return item ? `<button type="button" class="dbg-pick-chip" data-remove-id="${id}"><img src="${item.icon}" alt="" /><span>${item.name}</span><b aria-label="取消选择"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8" /></svg></b></button>` : '';
+      }).join('');
+    };
+    renderSelected();
+    $('modal-close').addEventListener('click', () => this.closeDebugPicker());
+    $('dbg-picker-ok').addEventListener('click', () => this.confirmDebugPicker());
+    $('dbg-pick-chips').addEventListener('pointerover', (ev) => {
+      const chip = (ev.target as HTMLElement).closest<HTMLElement>('.dbg-pick-chip');
+      if (chip) showPreview(chip);
+    });
+    $('dbg-pick-chips').addEventListener('pointerout', (ev) => {
+      const chip = (ev.target as HTMLElement).closest<HTMLElement>('.dbg-pick-chip');
+      if (chip && !chip.contains(ev.relatedTarget as Node)) hidePreview();
+    });
+    $('modal').querySelector('.codex-scroll')?.addEventListener('scroll', hidePreview, true);
+    $('dbg-pick-chips').addEventListener('click', (ev) => {
+      const chip = (ev.target as HTMLElement).closest<HTMLElement>('.dbg-pick-chip');
+      if (!chip) return;
+      const id = chip.dataset.removeId;
+      const card = document.querySelector<HTMLElement>(`[data-pick-${isSign ? 'sign' : 'enemy'}="${id}"]`);
+      const check = card?.querySelector<HTMLInputElement>('.dbg-pick-check');
+      if (check) check.checked = false;
+      card?.classList.remove('selected');
+      renderSelected();
+    });
+    const pickAttr = isSign ? 'data-pick-sign' : 'data-pick-enemy';
+    $('modal').querySelectorAll<HTMLElement>(`.dbg-pick-card[${pickAttr}]`).forEach((card) => {
+      card.addEventListener('click', (ev) => {
+        ev.preventDefault();
+        const check = card.querySelector('input') as HTMLInputElement;
+        check.checked = !check.checked;
+        card.classList.toggle('selected', check.checked);
+        renderSelected();
+      });
+    });
+    const countInput = $('dbg-spawn-count') as HTMLInputElement | null;
+    if (countInput) {
+      const clampCount = () => {
+        const raw = Number(countInput.value);
+        countInput.value = String(Number.isFinite(raw) ? Math.max(1, Math.min(50, Math.round(raw))) : 1);
+      };
+      $('dbg-count-minus').addEventListener('click', () => {
+        countInput.value = String(Math.max(1, (Number(countInput.value) || 1) - 1));
+      });
+      $('dbg-count-plus').addEventListener('click', () => {
+        countInput.value = String(Math.min(50, (Number(countInput.value) || 0) + 1));
+      });
+      countInput.addEventListener('change', clampCount);
+      countInput.addEventListener('blur', clampCount);
+    }
+  }
+
+  /** 关闭调试多选弹窗并恢复打开前的暂停状态。 */
+  closeDebugPicker(): void {
+    this.closeModal();
+    if (!this.debugWasPaused) {
+      this.loop.setPaused(false);
+      this.host.audio.setPaused(false);
+    }
+    this.host.refresh();
+  }
+
+  /** 批量应用调试多选结果：发签或按指定个数刷怪。 */
+  private confirmDebugPicker(): void {
+    const selected = Array.from($('modal').querySelectorAll<HTMLInputElement>('.dbg-pick-check:checked'))
+      .map((input) => input.value);
+    if (!selected.length) return;
+    if (this.debugPickerKind === 'sign') {
+      for (const id of selected) this.game.debugGrantSign(id);
+      if (selected.length) this.host.toast(`调试：已获得 ${selected.length} 枚灵妙签`);
+    } else {
+      const raw = Number(($('dbg-spawn-count') as HTMLInputElement).value);
+      const count = Number.isFinite(raw) ? Math.max(1, Math.min(50, Math.round(raw))) : 1;
+      if (this.host.screen !== 'game') this.host.setScreen('game');
+      for (const id of selected) this.game.debugSpawn(id, count);
+      if (selected.length) this.host.toast(`调试：已刷出 ${selected.length * count} 只敌人`);
+    }
+    this.closeDebugPicker();
+  }
+
   /** 元素玩法开关的辅助说明。 */
   private elementsHint(): string {
     return this.enableElements

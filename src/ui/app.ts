@@ -99,6 +99,9 @@ export class AppUI implements ModalHost, DebugHost {
   /** 设置弹窗的显隐委托。 */
   setDebugOpen(v: boolean): void { this.debugPanel.setOpen(v); }
 
+  /** 打开调试多选弹窗（选签 / 刷怪）。 */
+  openDebugPicker(kind: 'sign' | 'enemy'): void { this.modals.openDebugPicker(kind); }
+
   /** 元素玩法开关切换后重建技能栏与悬停预览。 */
   onRulesChanged(): void {
     this.buildSkillBar();
@@ -291,10 +294,17 @@ export class AppUI implements ModalHost, DebugHost {
     });
   }
 
-  /** 绑定元素战技 1~4、空格开波与 Esc 取消/恢复快捷键。 */
+  /** 绑定元素战技 1~4、空格开波、Ctrl+Shift+Q 调试面板与 Esc 取消/恢复快捷键。 */
   private bindKeyboardEvents(): void {
     window.addEventListener('keydown', (ev) => {
       if (ev.target instanceof HTMLSelectElement) return;
+      if (ev.ctrlKey && ev.shiftKey && ev.code === 'KeyQ') {
+        ev.preventDefault();
+        if (this.modal === 'debug-sign' || this.modal === 'debug-enemy') this.modals.closeDebugPicker();
+        else if (this.screen === 'game' && this.modal !== 'none') this.modals.resumeFromPause();
+        this.setDebugOpen(true);
+        return;
+      }
       const idx = SKILLS.findIndex((s) => s.key === ev.key);
       if (idx >= 0 && this.screen === 'game' && this.game.rules.enableElementSkills) {
         const el = SKILLS[idx].id;
@@ -486,8 +496,9 @@ export class AppUI implements ModalHost, DebugHost {
       cdEl.textContent = cd > 0 ? `${Math.ceil(cd)}s` : '';
     }
 
-    if (g.phase === 'sign' && this.modal !== 'sign' && this.modal !== 'codex') this.modals.openSignModal();
-    if (g.phase === 'result' && this.modal !== 'result' && this.modal !== 'codex') this.modals.openResultModal();
+    const debugPickerOpen = this.modal === 'debug-sign' || this.modal === 'debug-enemy';
+    if (g.phase === 'sign' && !debugPickerOpen && this.modal !== 'sign' && this.modal !== 'codex') this.modals.openSignModal();
+    if (g.phase === 'result' && !debugPickerOpen && this.modal !== 'result' && this.modal !== 'codex') this.modals.openResultModal();
     if (g.phase !== 'sign' && this.modal === 'sign') this.closeModal();
     if (g.phase !== 'result' && this.modal === 'result') this.closeModal();
     this.modals.updatePauseInfo();
