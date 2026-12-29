@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { Container, Graphics } from 'pixi.js';
 import type { GameSnapshot, RuntimeEffect } from '../core/types';
-import { PixiRenderer } from './PixiRenderer';
+import { PixiRenderer, backendLabel } from './PixiRenderer';
 
 interface DrawEffectContext {
   acquire: () => Graphics;
@@ -78,5 +78,12 @@ describe('PixiRenderer 战斗特效对象归属', () => {
         expect(r.sprites).toBe(1);
       }
     }
+  });
+
+  it('调试面板后端名称映射为可读文字', () => {
+    expect(backendLabel(1)).toBe('WebGL');
+    expect(backendLabel(2)).toBe('WebGPU');
+    expect(backendLabel(4)).toBe('Canvas');
+    expect(backendLabel(9)).toBe('9');
   });
 });

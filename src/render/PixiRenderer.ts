@@ -29,6 +29,14 @@ const MAX_FX_TEXT_LOW = 35;
 /** 敌人矢量身体纹理缓存上限（原型 × 步态 × 朝向 × 体型/护盾色），LRU 淘汰。 */
 const MAX_BODY_TEXTURES = 512;
 
+/** Pixi 8 RendererType 数值到可读名称的映射，避免调试面板显示裸枚举值 1/2。 */
+const BACKEND_NAME: Record<number, string> = { 1: 'WebGL', 2: 'WebGPU', 4: 'Canvas' };
+
+/** 将 RendererType 数值转为可读后端名称（未知类型回退原值）。 */
+export function backendLabel(type: number): string {
+  return BACKEND_NAME[type] ?? String(type);
+}
+
 /** PixiJS 8 表现层：实体视图复用池，保持战斗帧低分配。 */
 export class PixiRenderer implements RenderContext {
   private app = new Application();
@@ -100,7 +108,7 @@ export class PixiRenderer implements RenderContext {
       }),
     ]);
     this.host.appendChild(this.app.canvas);
-    this.backend = String(this.app.renderer.type);
+    this.backend = backendLabel(this.app.renderer.type);
     this.board.addChild(
       this.staticLayer, this.dynamicBoardLayer, this.zoneLayer, this.towerLayer,
       this.enemyLayer, this.focusLayer, this.fxLayer, this.overlayLayer,
