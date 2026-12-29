@@ -7,7 +7,7 @@ import type {
 import { SpatialHash } from './spatialHash';
 import { ReactionSystem } from './reactions';
 import { advanceAlongPath, updateEnemies } from './motion';
-import { applyHardControl, applyKnockback, applySlow } from './control';
+import { applyHardControl, applyKnockback, applySlow, applyThunderBind } from './control';
 import { selectSecondaryTarget, selectTarget } from './targeting';
 
 /** 圆形地形阻挡体（供岩造物 / 地形扩展；当前地图为空数组）。 */
@@ -545,6 +545,14 @@ export class CombatSystem {
       });
     }
     if (this.triggerSet.has('bindOnHit')) applyHardControl(target, 'bind', 1.5, ctx.control);
+    // 嗔雷：仅雷使巡行命中叠蛰霆，满层数禁锢 0.5s（可叠降层数）
+    if (b.has('thunderBind') && meta?.defId === 'thunder' && element === 'electro'
+      && applyThunderBind(target, stacks.thunderBind ?? 1, ctx.control)) {
+      this.effect(ctx, {
+        kind: 'reaction', x: target.x, y: target.y, radius: 26,
+        ttl: 0.55, maxTtl: 0.55, element: 'electro', label: '蛰霆禁锢',
+      });
+    }
     if (this.triggerSet.has('resistDown')) {
       target.physResistDown = Math.max(target.physResistDown, 0.25);
       target.physResistTimer = 6;

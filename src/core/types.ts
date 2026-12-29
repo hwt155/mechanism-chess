@@ -48,6 +48,9 @@ export interface EnemyControlState {
   slowSources: Map<string, EnemySlowSource>;
   knockStreak: number;
   knockDecayTimer: number;
+  /** 嗔雷蛰霆层数与无命中过期计时。 */
+  electroStacks: number;
+  electroStackTimer: number;
 }
 
 /** 普通敌人默认控制状态：无递减、无免控窗、最低移速 10%、击退不衰减。 */
@@ -56,6 +59,7 @@ export function defaultControlState(): EnemyControlState {
     tier: null, hardDurationMul: 1, hardDurationCap: Infinity, immuneSec: 0, immuneTimer: 0,
     minSpeedFactor: 0.1, knockbackMul: 1, ccStreak: 0, ccDecayTimer: 0,
     slowSources: new Map(), knockStreak: 0, knockDecayTimer: 0,
+    electroStacks: 0, electroStackTimer: 0,
   };
 }
 

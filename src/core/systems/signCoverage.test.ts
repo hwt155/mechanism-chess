@@ -17,7 +17,7 @@ const BEHAVIOR_CONSUMED = new Set([
   'chaosOrb', 'pullWind', 'extraTarget', 'frostBolt', 'iceMist', 'homingBubble',
   'thunderRain', 'hydroRing', 'pyroRing', 'cryoRing', 'anemoRing', 'electroRing',
   'markTarget', 'reexplode', 'repairMine', 'fireVsGeo', 'frostBurst', 'chillSlow',
-  'allResDown', 'anemoResDown', 'arrowBlast', 'liquidFire', 'innerTide',
+  'allResDown', 'anemoResDown', 'arrowBlast', 'liquidFire', 'innerTide', 'thunderBind',
 ]);
 
 /** combat.ts / compiler.ts / signFlow.ts 消费的触发或自定义 stat。 */

@@ -4,6 +4,12 @@ import { defaultControlState, type EnemyControlState, type RuntimeEnemy } from '
 /** 硬控类型：冻结反应与绊缚/禁锢共享同一递减与免控窗。 */
 export type HardControlKind = 'freeze' | 'bind';
 
+/** 嗔雷蛰霆参数：基础 8 层触发、禁锢 0.5s、无命中 10s 后层数清零。 */
+const THUNDER_BIND_BASE_STACKS = 8;
+const THUNDER_BIND_MIN_STACKS = 2;
+const THUNDER_BIND_DURATION = 0.5;
+const ELECTRO_STACK_WINDOW_SEC = 10;
+
 /** 按固定步长递减计时器并消除浮点尾巴，避免多停一帧或「+0」空特效。 */
 function decayTimer(v: number, dt: number): number {
   if (v <= 0) return 0;
@@ -52,6 +58,8 @@ export function buildControlState(
     slowSources: new Map(),
     knockStreak: 0,
     knockDecayTimer: 0,
+    electroStacks: 0,
+    electroStackTimer: 0,
   };
 }
 
@@ -124,11 +132,36 @@ export function applyKnockback(e: RuntimeEnemy, dist: number, cfg: ControlResist
 }
 
 /**
+ * 嗔雷：雷使巡行每次命中叠加 1 层蛰霆，满层数禁锢 0.5s 并清层；
+ * 重复选签降低所需层数（最低 2 层），并返回是否实际生效（被免控窗挡下时为 false）。
+ */
+export function applyThunderBind(
+  e: RuntimeEnemy, signStacks: number, cfg: ControlResistConfig,
+): boolean {
+  const c = e.control;
+  const threshold = Math.max(THUNDER_BIND_MIN_STACKS, THUNDER_BIND_BASE_STACKS - Math.max(0, signStacks - 1));
+  c.electroStacks = Math.min(threshold, c.electroStacks + 1);
+  c.electroStackTimer = ELECTRO_STACK_WINDOW_SEC;
+  if (c.electroStacks < threshold) return false;
+  c.electroStacks = 0;
+  c.electroStackTimer = 0;
+  return applyHardControl(e, 'bind', THUNDER_BIND_DURATION, cfg) > 0;
+}
+
+/** 蛰霆层数在无雷使巡行命中超过窗口后清零，避免跨波或长期挂空层数。 */
+function tickElectroStacks(c: EnemyControlState, dt: number): void {
+  if (c.electroStacks <= 0) return;
+  c.electroStackTimer = decayTimer(c.electroStackTimer, dt);
+  if (c.electroStackTimer <= 0) c.electroStacks = 0;
+}
+
+/**
  * 每帧推进控制状态：免控窗、硬控递减逐层恢复、减速源到期与击退衰减。
  * 由 motion.ts 在移动判定前调用，保证冻结/禁锢结束瞬间立即开启免控窗。
  */
 export function tickControl(e: RuntimeEnemy, dt: number, cfg: ControlResistConfig): void {
   const c = e.control;
+  tickElectroStacks(c, dt);
   if (c.tier === null) {
     // 普通敌人同样必须逐帧推进硬控计时器，否则冻结/禁锢后永久定身
     e.frozenTimer = decayTimer(e.frozenTimer, dt);

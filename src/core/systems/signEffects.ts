@@ -31,6 +31,9 @@ const m = (
   data: extra,
 });
 
+/** 已有专属命中行为、不得再被「含禁锢」文本规则误编译为全局 bindOnHit 的灵签。 */
+const BIND_ON_HIT_EXCLUDE = new Set(['ling_27', 'ling_45']);
+
 /** 102 枚灵妙签 → 声明式 Modifier 列表。基线表优先，未命中时按效果文本规则解析。 */
 export function signToModifiers(
   sign: SignEntry,
@@ -118,6 +121,7 @@ export function signToModifiers(
     ling_71: 'thunderRain', ling_72: 'godThunder', ling_73: 'markTarget', ling_74: 'chaosOrb',
     ling_27: 'homingBubble', ling_28: 'hydroRing', ling_33: 'pyroRing', ling_38: 'cryoRing',
     ling_41: 'anemoRing', ling_46: 'electroRing', ling_53: 'reexplode', ling_54: 'repairMine',
+    ling_45: 'thunderBind',
     // R1 八枚描述型灵签
     ling_32: 'fireVsGeo', ling_36: 'frostBurst', ling_37: 'chillSlow', ling_39: 'allResDown',
     ling_40: 'pullWind', ling_42: 'anemoResDown', ling_48: 'thunderCharge', ling_49: 'arrowBlast',
@@ -157,7 +161,7 @@ export function signToModifiers(
     out.push(m(id, 'behavior', 'behavior:extraTarget', 1, target ? 'tower' : 'all', target,
       { behavior: 'extraTarget' }));
   }
-  if (e.includes('禁锢')) out.push(m(id, 'trigger', 'bindOnHit', 1));
+  if (e.includes('禁锢') && !BIND_ON_HIT_EXCLUDE.has(id)) out.push(m(id, 'trigger', 'bindOnHit', 1));
   if (e.includes('减') && e.includes('抗')) out.push(m(id, 'trigger', 'resistDown', pctVal || 0.25));
   if (e.includes('防御')) out.push(m(id, 'trigger', 'defDown', pctVal || 0.10));
 
