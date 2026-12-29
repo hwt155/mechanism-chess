@@ -55,7 +55,7 @@ export class ReactionSystem {
         name: r.name,
         multiplier: r.type === 'amplify' ? mult : 1,
         bonusDamage: r.type === 'amplify' ? (extra?.bonusDamage ?? 0) * baseDamage : bonusDamage,
-        event: { type: 'reaction', text: r.name, x: enemy.x, y: enemy.y, element: incoming },
+        event: { type: 'reaction', text: r.name, reaction: r.id, x: enemy.x, y: enemy.y, element: incoming },
       };
     }
 

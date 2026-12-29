@@ -1,3 +1,4 @@
+import { AudioManager } from './audio/AudioManager';
 import { catalog, validateCatalog } from './data/catalog';
 import { GameCore } from './core/game';
 import { FixedStepLoop } from './core/loop';
@@ -33,7 +34,8 @@ async function bootstrap(): Promise<void> {
       renderer.render(game.getSnapshot(), game.compiler.stats, dt);
     },
   );
-  const ui = new AppUI(game, renderer, loop);
+  const audio = new AudioManager();
+  const ui = new AppUI(game, renderer, loop, audio);
   ui.mount();
   ui.setStats(game.compiler.stats);
   loop.start();
@@ -54,7 +56,7 @@ async function bootstrap(): Promise<void> {
     ].join('');
   }, 500);
 
-  Object.assign(window, { JQ: { game, renderer, loop, ui, catalog, validateCatalog } });
+  Object.assign(window, { JQ: { game, renderer, loop, ui, audio, catalog, validateCatalog } });
 }
 
 bootstrap().catch((err) => {

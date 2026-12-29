@@ -1,3 +1,5 @@
+import type { AudioManager } from '../audio/AudioManager';
+import type { SoundId } from '../audio/manifest';
 import type { GameCore } from '../core/game';
 import type { FixedStepLoop } from '../core/loop';
 import type { AggregateStats, GameEvent } from '../core/types';
@@ -19,6 +21,7 @@ export class AppUI implements ModalHost, DebugHost {
     private readonly game: GameCore,
     private readonly renderer: PixiRenderer,
     private readonly loop: FixedStepLoop,
+    readonly audio: AudioManager,
   ) {
     this.modals = new ModalController(game, renderer, loop, this);
     this.debugPanel = new DebugPanelController(game, this);
@@ -41,6 +44,11 @@ export class AppUI implements ModalHost, DebugHost {
     });
     this.buildSkillBar();
     this.bindEvents();
+    // 浏览器要求首次用户手势后才能启动 Web Audio
+    const unlock = () => this.audio.unlock();
+    document.addEventListener('pointerdown', unlock, { once: true });
+    document.addEventListener('keydown', unlock, { once: true });
+    document.addEventListener('visibilitychange', () => this.audio.setPaused(document.hidden));
     this.game.onEvent((e) => this.onGameEvent(e));
     this.setScreen('title');
     this.refresh();
@@ -54,6 +62,7 @@ export class AppUI implements ModalHost, DebugHost {
   /** 切换主标题/选关/对局三段式页面。 */
   setScreen(screen: ScreenKind): void {
     this._screen = screen;
+    this.audio.setScene(screen === 'game' ? 'battle' : screen);
     $('title-screen').classList.toggle('hidden', screen !== 'title');
     $('stage-screen').classList.toggle('hidden', screen !== 'stages');
     $('game-screen').classList.toggle('hidden', screen !== 'game');
@@ -179,6 +188,47 @@ export class AppUI implements ModalHost, DebugHost {
 
     this.bindCanvasEvents();
     this.bindKeyboardEvents();
+    this.bindUiSounds();
+  }
+
+  /** 纯界面操作按钮的轻反馈音；战斗与选签结果音由 GameEvent 统一驱动，避免重复。 */
+  private bindUiSounds(): void {
+    const CLICK_SOUND: Record<string, SoundId> = {
+      'btn-title-start': 'ui.click',
+      'btn-title-endless': 'ui.confirm',
+      'btn-stage-back': 'ui.cancel',
+      'btn-title-codex': 'ui.open',
+      'btn-debug-close': 'ui.cancel',
+      'btn-round': 'ui.confirm',
+      'btn-pause': 'ui.open',
+      'btn-speed': 'ui.tab',
+      'focus-badge': 'ui.click',
+      'sign-xp-bar': 'ui.click',
+      'pause-resume': 'ui.confirm',
+      'pause-restart': 'ui.open',
+      'pause-info': 'ui.tab',
+      'pause-codex': 'ui.open',
+      'pause-settings': 'ui.open',
+      'pause-debug': 'ui.tab',
+      'pause-exit': 'ui.cancel',
+      'confirm-cancel': 'ui.cancel',
+      'confirm-ok': 'ui.confirm',
+      'modal-close': 'ui.cancel',
+      'modal-skip': 'sign.skip',
+      'modal-retry': 'ui.confirm',
+      'modal-next': 'ui.confirm',
+      'modal-stages': 'ui.cancel',
+    };
+    document.addEventListener('click', (ev) => {
+      const el = (ev.target as HTMLElement | null)?.closest<HTMLElement>('button, [data-skill]');
+      if (!el) return;
+      if (el.dataset.skill) { this.audio.play('ui.tab'); return; }
+      if (el.dataset.build) { this.audio.play('ui.click'); return; }
+      const id = el.id || (el.dataset.endless !== undefined ? 'btn-title-endless'
+        : el.dataset.stage !== undefined ? 'btn-title-start' : '');
+      const sound = CLICK_SOUND[id];
+      if (sound) this.audio.play(sound);
+    });
   }
 
   /** 绑定画布悬停、技能施放与安置点选择盘/铲除气泡。 */
@@ -277,6 +327,12 @@ export class AppUI implements ModalHost, DebugHost {
   private get speed(): number { return this.loop.getSpeed(); }
 
   private onGameEvent(e: GameEvent): void {
+    this.audio.onGameEvent(e);
+    if (e.type === 'result') this.audio.setScene('result');
+    if (e.type === 'message' && (e.text?.includes('大首领：') || e.text?.includes('小首领：'))) {
+      this.audio.setScene('boss');
+    }
+    if (e.type === 'phase' && e.text === 'battle') this.audio.setScene('battle');
     if (e.type === 'message' || e.type === 'sign' || e.type === 'result' || e.type === 'leak') {
       if (e.text) this.toast(e.text);
     }
@@ -353,6 +409,7 @@ export class AppUI implements ModalHost, DebugHost {
       const act = (ev.target as HTMLElement).closest<HTMLButtonElement>('[data-act]')?.dataset.act;
       if (act === 'rot-ccw' || act === 'rot-cw') {
         if (this.game.rotateTower(id, act === 'rot-cw' ? 1 : -1)) {
+          this.audio.play('build.rotate');
           this.showTowerPopover(id);
           this.refresh();
         }

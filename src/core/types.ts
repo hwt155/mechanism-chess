@@ -225,13 +225,20 @@ export interface GameSnapshot {
 
 export interface GameEvent {
   type:
-    | 'phase' | 'spawn' | 'kill' | 'leak' | 'build' | 'remove' | 'replace'
+    | 'phase' | 'spawn' | 'attack' | 'hit' | 'kill' | 'leak' | 'build' | 'remove' | 'replace'
     | 'sign' | 'reaction' | 'skill' | 'result' | 'message' | 'reroll' | 'focus';
   text?: string;
   value?: number;
   x?: number;
   y?: number;
   element?: string;
+  /** 发射机关 ID（attack 事件）或反应 ID（reaction 事件）。 */
+  tower?: string;
+  reaction?: string;
+  /** 命中细分：normal / heavy / shieldBreak / magic。 */
+  reason?: string;
+  bossTier?: 'mini' | 'major';
+  elite?: boolean;
 }
 
 export type ModifierKind =

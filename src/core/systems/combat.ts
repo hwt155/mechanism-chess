@@ -246,6 +246,7 @@ export class CombatSystem {
       }
       const rate = Math.max(0.15, (def.interval ?? 2) / Math.max(0.2, agg.attackSpeedMul));
       t.cooldown = rate;
+      ctx.emit({ type: 'attack', tower: def.id, element: def.element, x: t.x, y: t.y });
 
       let splash = def.splash ?? 0;
       if (behaviors.has('waterBurst') || behaviors.has('chaosOrb')) splash = Math.max(splash, 65);
@@ -591,6 +592,10 @@ export class CombatSystem {
       });
       for (const e of extra) this.damage(e, atk * 0.25 * (stacks.arrowBlast ?? 1), 'physical', ctx);
     }
+    ctx.emit({
+      type: 'hit', element, x: target.x, y: target.y,
+      reason: upgraded ? 'heavy' : 'normal',
+    });
   }
 
   /** 伤害结算：防御、标记、全抗/风抗、护盾克制与熔岩岩盾特攻。 */
@@ -614,6 +619,7 @@ export class CombatSystem {
       if (e.shield.hp <= 0) {
         dmg = (dmg + shieldDmg) * 0.25;
         e.shield = null;
+        ctx.emit({ type: 'hit', element, x: e.x, y: e.y, reason: 'shieldBreak' });
       } else {
         this.effect(ctx, {
           kind: 'text', x: e.x, y: e.y - 14, radius: 0,

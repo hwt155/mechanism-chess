@@ -423,7 +423,7 @@ export class GameCore implements TowerState, SignFlowState, DebugHost {
         });
       }
     }
-    this.emit({ type: 'kill', x: e.x, y: e.y, value: e.points });
+    this.emit({ type: 'kill', x: e.x, y: e.y, value: e.points, bossTier: e.bossTier ?? undefined, elite: e.boss });
     if (this.endless && e.bossTier) {
       const recovery = this.catalog.progression['endlessMode预留'].boss.killRecovery[e.bossTier];
       if (recovery > 0 && this.coreHp < this.maxCoreHp) {
