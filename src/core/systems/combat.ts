@@ -161,7 +161,7 @@ export class CombatSystem {
       if (def.id === 'collect') {
         const slow = Math.min(0.75, (def.auraSlow ?? 0.2) + ctx.stats.global.collectBonus * 0.002);
         for (const e of near) e.slowFactor = Math.min(e.slowFactor, 1 - slow);
-        // 善利金币回吸光环：常驻明显可见，范围敌人靠近时进一步强化
+        // 善利货币回吸光环：常驻明显可见，范围敌人靠近时进一步强化
         if (this.auraTick % 28 === 0) {
           this.effect(ctx, {
             kind: 'collect', x: t.x, y: t.y, radius: range,

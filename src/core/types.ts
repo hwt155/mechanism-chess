@@ -135,7 +135,7 @@ export interface RuntimeEffect {
     | 'muzzle' | 'beam' | 'burst' | 'vortex' | 'lightning' | 'eruption'
     | 'vine' | 'wave' | 'link' | 'ringPulse'
     // 机关专属攻击表现（无靶心圆环）：火焰灼烧 / 电弧 / 冰雾 / 水波纹 / 绿色风 /
-    // 绳索 / 光幕墙 / 炸弹爆炸 / 玄名场地增益 / 善利回点 / 物理火星 / 水流喷射 / 符印
+    // 绳索 / 光幕墙 / 炸弹爆炸 / 玄名向上增益箭头 / 善利货币回吸 / 物理火星 / 水流喷射 / 符印
     | 'flame' | 'arc' | 'frost' | 'ripple' | 'gust' | 'rope' | 'barrier'
     | 'bomb' | 'fieldBuff' | 'collect' | 'spark' | 'jet' | 'rune';
   x: number;
