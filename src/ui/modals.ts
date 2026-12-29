@@ -104,7 +104,7 @@ export class ModalController {
         else this.closeModal();
         break;
       case 'sign':
-        if (this.game.skipSignPhase()) { this.closeModal(); this.host.refresh(); }
+        // 选签必须显式选签、刷新或点击「跳过选签」，避免误触遮罩直接跳过
         break;
       case 'result':
         this.game.returnToMenu();
