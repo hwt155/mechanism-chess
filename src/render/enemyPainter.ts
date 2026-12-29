@@ -1,7 +1,6 @@
 import { Container, Graphics, Texture } from 'pixi.js';
 import type { RuntimeEnemy } from '../core/types';
 import type { RenderContext, TextOptions } from './boardPainter';
-import { drawEnemyBody } from './enemyShapes';
 import { ELEMENT_COLOR, ELEMENT_GLYPH, ELEMENT_ICON_ID } from './palette';
 
 /** 敌人绘制所需的渲染上下文；由 PixiRenderer 实现。 */
@@ -16,6 +15,10 @@ export interface EnemyRenderContext extends RenderContext {
     alpha?: number, layer?: Container, tint?: number, flipX?: boolean, rotation?: number,
   ): void;
   elementTexture(id: string): Texture | undefined;
+  /** 绘制敌人矢量身体（按原型/步态/朝向缓存纹理，避免每帧重绘指令）。 */
+  enemyBodySprite(
+    e: RuntimeEnemy, frame: number, flipX: boolean, radius: number, bob: number,
+  ): void;
 }
 
 /** 悬浮/飞行原型：三姿态循环呈现漂浮与振翼，而非地面迈步。 */
@@ -161,8 +164,7 @@ export function drawEnemy(
   // 官方设计图风格 Q 版矢量：0 站立 / 1-2 走路交替 / 3-4 跑步交替，按行进方向镜像
   const pose = enemyPose(e, ctx.elapsed, vertical);
   const flipX = enemyFlipX(e, facing, vertical);
-  const posed = pose.bob ? { ...e, y: e.y - pose.bob } : e;
-  drawEnemyBody(g, posed, pose.frame, flipX, r);
+  ctx.enemyBodySprite(e, pose.frame, flipX, r, pose.bob);
 
   if (e.bossTier) {
     const major = e.bossTier === 'major';

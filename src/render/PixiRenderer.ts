@@ -1,10 +1,11 @@
-import { Application, Assets, Container, Graphics, Rectangle, Sprite, Text, Texture } from 'pixi.js';
+import { Application, Assets, Container, Graphics, Rectangle, Sprite, Text, TextStyle, Texture } from 'pixi.js';
 import type { Catalog } from '../data/schema';
 import type { AggregateStats, GameSnapshot, RuntimeEnemy, RuntimeTower } from '../core/types';
 import { computeTowerRange } from '../core/systems/combat';
 import { SKILL_RADIUS } from '../core/game';
 import { BoardPainter, type RenderContext, type TextOptions } from './boardPainter';
 import { drawEnemy, enemyVisualRadius } from './enemyPainter';
+import { drawEnemyBody } from './enemyShapes';
 import { drawEnemyPreview } from './enemyShapes';
 import { drawFocusLock } from './focusPainter';
 import { drawTowerRange } from './rangePainter';
@@ -20,6 +21,9 @@ import {
   ELEMENT_COLOR, ELEMENT_ICON_ID,
   REACTION_COLOR, REACTION_ELEMENT_ICON, TOWER_ICON,
 } from './palette';
+
+/** 敌人矢量身体纹理缓存上限（原型 × 步态 × 朝向 × 体型/护盾色），LRU 淘汰。 */
+const MAX_BODY_TEXTURES = 512;
 
 /** PixiJS 8 表现层：实体视图复用池，保持战斗帧低分配。 */
 export class PixiRenderer implements RenderContext {
@@ -40,6 +44,9 @@ export class PixiRenderer implements RenderContext {
   private pool: Graphics[] = [];
   private spritePool: Sprite[] = [];
   private textPool: Text[] = [];
+  private textStyles = new Map<string, TextStyle>();
+  private enemyBodyCache = new Map<string, Texture>();
+  private bodyScratch = new Graphics();
   private towerTextures = new Map<string, Texture>();
   private elementTextures = new Map<string, Texture>();
   private enemyPreviewCache = new Map<string, string>();
@@ -185,23 +192,73 @@ export class PixiRenderer implements RenderContext {
     return g;
   }
 
-  /** 从对象池取出一个 Text 并按样式重置。 */
+  /** 按参数缓存 TextStyle 实例，避免每帧每个跳字都 new TextStyle 与重建引用计数。 */
+  private getTextStyle(opts: TextOptions): TextStyle {
+    const size = opts.size ?? 10;
+    const fill = opts.fill ?? 0xffffff;
+    const stroke = opts.stroke;
+    const strokeWidth = opts.strokeWidth ?? 2;
+    const key = `${size}|${fill}|${stroke ?? ''}|${strokeWidth}`;
+    let style = this.textStyles.get(key);
+    if (!style) {
+      // 以深色描边替代 dropShadow：Pixi 8 的文字阴影会走两遍 canvas + shadowBlur，
+      // 在数百个伤害跳字同屏时成为主要渲染提交瓶颈。
+      style = new TextStyle({
+        fontSize: size,
+        fill,
+        fontFamily: 'sans-serif',
+        fontWeight: 'bold',
+        stroke: stroke !== undefined ? { color: stroke, width: strokeWidth } : undefined,
+      });
+      this.textStyles.set(key, style);
+    }
+    return style;
+  }
+
+  /** 从对象池取出一个 Text 并按样式重置（样式与文本仅在变化时赋值）。 */
   text(str: string, x: number, y: number, opts: TextOptions = {}): void {
     const t = this.textPool.pop() ?? new Text();
-    t.text = str;
-    t.style = {
-      fontSize: opts.size ?? 10,
-      fill: opts.fill ?? 0xffffff,
-      fontFamily: 'sans-serif',
-      fontWeight: 'bold',
-      stroke: opts.stroke !== undefined ? { color: opts.stroke, width: opts.strokeWidth ?? 2 } : undefined,
-      dropShadow: opts.shadow !== undefined
-        ? { color: opts.shadow, blur: 6, distance: 0, alpha: 0.9 } : undefined,
-    };
+    const style = this.getTextStyle(opts);
+    if (t.style !== style) t.style = style;
+    if (t.text !== str) t.text = str;
     t.anchor.set(0.5);
     t.position.set(x, y);
     t.alpha = opts.alpha ?? 1;
     (opts.layer ?? this.fxLayer).addChild(t);
+  }
+
+  /** 敌人矢量身体按「原型/步态/朝向/体型/护盾色」缓存为纹理，避免每帧重绘 80 条指令。 */
+  enemyBodySprite(
+    e: RuntimeEnemy, frame: number, flipX: boolean, radius: number, bob: number,
+  ): void {
+    const shieldEl = e.shield?.element ?? '';
+    const key = `${e.defId}|${e.visualOf ?? ''}|${frame}|${flipX ? 1 : 0}|${radius.toFixed(1)}|${e.elite ? 1 : 0}|${e.bossTier ?? ''}|${shieldEl}`;
+    const pad = Math.ceil(radius * 1.5);
+    const size = pad * 2;
+    let tex = this.enemyBodyCache.get(key);
+    if (tex) {
+      // 命中后移到末尾，使 Map 头部始终是最久未使用的纹理（LRU）
+      this.enemyBodyCache.delete(key);
+      this.enemyBodyCache.set(key, tex);
+    } else {
+      if (this.enemyBodyCache.size >= MAX_BODY_TEXTURES) {
+        const oldest = this.enemyBodyCache.keys().next().value;
+        if (oldest !== undefined) {
+          this.enemyBodyCache.get(oldest)?.destroy(true);
+          this.enemyBodyCache.delete(oldest);
+        }
+      }
+      this.bodyScratch.clear();
+      drawEnemyBody(this.bodyScratch, { ...e, x: pad, y: pad }, frame, flipX, radius);
+      tex = this.app.renderer.extract.texture({
+        target: this.bodyScratch,
+        frame: new Rectangle(0, 0, size, size),
+        resolution: 1,
+      });
+      this.enemyBodyCache.set(key, tex);
+      this.bodyScratch.clear();
+    }
+    this.sprite(tex, e.x, e.y - bob, size, 1, this.enemyLayer);
   }
 
   /** 获取已加载的官方元素图标纹理。 */

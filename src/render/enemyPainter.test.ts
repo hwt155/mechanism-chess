@@ -6,6 +6,7 @@ import { catalog } from '../data/catalog';
 import {
   drawEnemy, enemyFlipX, enemyPose, enemyVisualRadius, ENEMY_SIZE_SCALE,
 } from './enemyPainter';
+import { drawEnemyBody } from './enemyShapes';
 
 function enemy(overrides: Partial<RuntimeEnemy> = {}): RuntimeEnemy {
   return {
@@ -110,6 +111,9 @@ describe('敌人行走/奔跑动画姿态', () => {
       text: () => {},
       elementTexture: () => undefined,
       sprite: () => {},
+      enemyBodySprite(e: RuntimeEnemy, frame: number, flipX: boolean, radius: number) {
+        drawEnemyBody((this as unknown as { acquire: () => Graphics }).acquire(), e, frame, flipX, radius);
+      },
     };
     const draw = (fxAlpha: number, healAuraTimer: number) => {
       const g = new Graphics();
@@ -153,6 +157,9 @@ describe('敌人行走/奔跑动画姿态', () => {
       text: () => {},
       elementTexture: () => undefined,
       sprite: () => {},
+      enemyBodySprite(e: RuntimeEnemy, frame: number, flipX: boolean, radius: number) {
+        drawEnemyBody((this as unknown as { acquire: () => Graphics }).acquire(), e, frame, flipX, radius);
+      },
     };
     const draw = (e: RuntimeEnemy, facing: number) => {
       const g = new Graphics();
@@ -204,6 +211,9 @@ describe('敌人体型分级', () => {
       staticLayer: new Container(), dynamicBoardLayer: new Container(),
       focusLayer: new Container(), overlayLayer: new Container(), enemyLayer: new Container(),
       releaseAll: () => {}, text: () => {}, elementTexture: () => undefined, sprite: () => {},
+      enemyBodySprite(e: RuntimeEnemy, frame: number, flipX: boolean, radius: number) {
+        drawEnemyBody((this as unknown as { acquire: () => Graphics }).acquire(), e, frame, flipX, radius);
+      },
     };
     const sig = (e: RuntimeEnemy) => {
       const g = new Graphics();
@@ -224,6 +234,9 @@ describe('敌人体型分级', () => {
       staticLayer: new Container(), dynamicBoardLayer: new Container(),
       focusLayer: new Container(), overlayLayer: new Container(), enemyLayer: new Container(),
       releaseAll: () => {}, text: () => {}, elementTexture: () => undefined, sprite: () => {},
+      enemyBodySprite(e: RuntimeEnemy, frame: number, flipX: boolean, radius: number) {
+        drawEnemyBody((this as unknown as { acquire: () => Graphics }).acquire(), e, frame, flipX, radius);
+      },
     };
     drawEnemy({ ...base, acquire: () => g }, enemy({ anemoResStacks: 1 }), new Map(), 1, false);
     const cmds: Array<{ action: string; data: unknown[] }> = [];
