@@ -17,6 +17,7 @@ export const SFX_ENABLED_KEY = 'jgqt_sfx_enabled_v1';
 export const SFX_VOLUME_KEY = 'jgqt_sfx_volume_v1';
 export const BGM_ENABLED_KEY = 'jgqt_bgm_enabled_v1';
 export const BGM_VOLUME_KEY = 'jgqt_bgm_volume_v1';
+export const AUTO_START_DELAY_KEY = 'jgqt_auto_start_delay_v1';
 export const SPEEDS = [0.5, 1, 1.5, 2, 3];
 
 export const SKILLS = [

@@ -116,8 +116,8 @@ export function signModalHtml(game: GameCore): string {
   })).join('')}</div>
     </div>
     <div class="modal-foot"><div class="modal-actions">
-      <button class="btn" id="modal-reroll" ${cantAfford ? 'disabled title="奇术点不足"' : ''}>刷新（${refreshPrice}）</button>
-      <button class="btn" id="modal-skip">${fromXp ? '跳过选签（不领取）' : `跳过选签（${game.autoStartTimer || 3}s 后自动开波）`}</button>
+      <button class="btn" id="modal-reroll" ${cantAfford ? 'disabled data-tip="奇术点不足"' : ''}>刷新（${refreshPrice}）</button>
+      <button class="btn" id="modal-skip">${fromXp ? '跳过选签（不领取）' : `跳过选签（${game.autoStartDelay}s 后自动开波）`}</button>
     </div></div>
   </div>`;
 }

@@ -1,4 +1,5 @@
 import type { Catalog, SignEntry } from '../data/schema';
+import { AUTO_START_DELAY, AUTO_START_DELAY_MAX, AUTO_START_DELAY_MIN } from './constants';
 import { DEFAULT_VARIANT_RULES, type VariantRules } from './variant';
 import { Registry } from './registry';
 import { ModifierCompiler } from './modifiers/compiler';
@@ -25,7 +26,10 @@ import type {
   RuntimeEffect, RuntimeEnemy, RuntimeProjectile, RuntimeTower, SignChoice,
 } from './types';
 
-export { SKILL_RADIUS, AUTO_START_DELAY } from './constants';
+export {
+  SKILL_RADIUS, AUTO_START_DELAY, AUTO_START_DELAY_MIN, AUTO_START_DELAY_MAX,
+  URGENT_COUNTDOWN_SECONDS,
+} from './constants';
 export type { SaveData, SaveStore } from './progression';
 
 /** 对局状态机与对外门面：编排波次、建造、抽签、技能和成长存档。 */
@@ -80,6 +84,8 @@ export class GameCore implements TowerState, SignFlowState, DebugHost {
   focusEnemyId: number | null = null;
   /** 准备阶段自动开下一波倒计时（>0 时显示倒计时并自动 startRound）。 */
   autoStartTimer = 0;
+  /** 选签后自动开下一波的等待秒数（设置可配置，3~30 秒，默认 5 秒）。 */
+  autoStartDelay = AUTO_START_DELAY;
   result?: 'win' | 'lose';
   stats: GameStats = this.emptyStats();
 
@@ -189,6 +195,13 @@ export class GameCore implements TowerState, SignFlowState, DebugHost {
   /** 按当前灵签加成刷新完整值上限，避免升级灵签后上限滞后。 */
   refreshCoreHp(): void {
     this.maxCoreHp = this.prog.coreHp + this.compiler.stats.global.coreHpAdd;
+  }
+
+  /** 设置选签后自动开波等待时间，限制在 3~30 秒。 */
+  setAutoStartDelay(seconds: number): void {
+    const n = Math.round(seconds);
+    if (!Number.isFinite(n)) return;
+    this.autoStartDelay = Math.min(AUTO_START_DELAY_MAX, Math.max(AUTO_START_DELAY_MIN, n));
   }
 
   /** 从存档恢复成长进度。 */
@@ -314,15 +327,15 @@ export class GameCore implements TowerState, SignFlowState, DebugHost {
     this.autoClaimXpPick();
   }
 
-  /** 单步逻辑：自动开波、刷怪、战斗结算与轮次切换。 */
+  /** 按真实时间推进自动开波倒计时，不受倍速影响（由主循环每帧调用）。 */
+  tickAutoStart(realDt: number): void {
+    if (this.phase !== 'prep' || this.autoStartTimer <= 0) return;
+    this.autoStartTimer = Math.max(0, this.autoStartTimer - realDt);
+    if (this.autoStartTimer === 0) this.startRound();
+  }
+
+  /** 单步逻辑：刷怪、战斗结算与轮次切换。 */
   private stepLogic(dt: number): void {
-    if (this.phase === 'prep' && this.autoStartTimer > 0) {
-      this.autoStartTimer = Math.max(0, this.autoStartTimer - dt);
-      if (this.autoStartTimer === 0) {
-        this.startRound();
-        return;
-      }
-    }
     if (this.phase !== 'battle') {
       // 非战斗阶段继续衰减残留特效，保证波次结束后字样自然消失
       for (let i = this.effects.length - 1; i >= 0; i--) {

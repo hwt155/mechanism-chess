@@ -235,12 +235,35 @@
 .build-card .b-cost::before { content: "●"; color: #ffc93c; font-size: 9px; margin-right: 2px; }
 .build-card .b-lock { position: absolute; top: 2px; right: 3px; font-size: 9px; color: var(--red-deep); font-weight: 900; }
 
+/* 自动开波倒计时：常驻顶部状态栏内，绝不遮挡棋盘地图 */
 .wave-countdown {
-  position: absolute; top: 70px; left: 50%; transform: translateX(-50%); z-index: 9;
-  padding: 9px 26px; border-radius: 26px;
+  display: inline-flex; align-items: center; gap: 3px; white-space: nowrap;
+  padding: 4px 12px; border-radius: 16px;
   background: linear-gradient(180deg, #fff7dc, #ffdf9a);
-  border: 3px solid var(--wood-deep); box-shadow: 0 5px 0 var(--wood-2), 0 10px 20px rgba(50,35,15,0.22);
-  color: var(--wood-dark); font-size: 16px; font-weight: 900;
+  border: 2px solid var(--wood-deep); box-shadow: 0 2px 0 var(--wood-2);
+  color: var(--wood-dark); font-size: 13px; font-weight: 900;
   pointer-events: none;
 }
-.wave-countdown b { color: var(--orange-deep); font-size: 21px; margin: 0 4px; }
+.wave-countdown b { color: var(--orange-deep); font-size: 17px; margin: 0 3px; }
+/* 剩余 3 秒：顶部栏内高对比橙红脉冲，醒目但不占用地图区域 */
+.wave-countdown.urgent {
+  padding: 4px 14px; border-radius: 18px;
+  border: 2px solid #fff6d8;
+  background: linear-gradient(180deg, #ffb43c, #f06416);
+  box-shadow: 0 0 0 2px rgba(255, 160, 40, 0.45), 0 0 14px rgba(255, 118, 24, 0.85),
+    0 2px 0 #a94c0d;
+  color: #fff; text-shadow: 0 1.5px 0 #a94c0d;
+  animation: wave-cd-pulse .45s ease-in-out infinite alternate;
+}
+.wave-countdown.urgent .cd-label {
+  font-size: 13px; font-weight: 900; letter-spacing: 1px;
+}
+.wave-countdown.urgent .cd-num {
+  font-size: 23px; line-height: 1; font-weight: 900; color: #fff; margin: 0 3px;
+  text-shadow: 0 2px 0 #b84f0a, 0 0 10px #fff3b8;
+}
+.wave-countdown.urgent .cd-unit { font-size: 12px; font-weight: 900; }
+@keyframes wave-cd-pulse {
+  from { transform: scale(0.97); filter: brightness(1); }
+  to { transform: scale(1.04); filter: brightness(1.14); }
+}

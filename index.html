@@ -47,51 +47,60 @@
       <div id="game-screen" class="game-screen hidden">
         <div id="canvas-host" class="canvas-host">
           <div id="tower-popover" class="popover hidden"></div>
-          <div id="countdown" class="wave-countdown hidden"></div>
         </div>
 
-        <!-- 左侧灵签经验木牌竖条：自下而上填充，满时自动弹出选签，亦可点击或按 Q 领取余下待领次数 -->
-        <button id="sign-xp-bar" class="sign-xp-bar hidden" title="灵签经验（快捷键 Q）">
-          <span class="xp-picks hidden" id="sign-xp-picks">0</span>
-          <span class="xp-emblem">签</span>
-          <span class="xp-track"><span class="xp-fill" id="sign-xp-fill"></span></span>
-          <span class="xp-text" id="sign-xp-text">0/120</span>
-          <span class="xp-cta" id="sign-xp-cta">经验</span>
+        <!-- 左侧灵签经验进度条：悬浮提示进度值与说明，满时点击或按 Q 抽签 -->
+        <button id="sign-xp-bar" class="sign-xp-bar hidden" data-tip="灵签经验">
+          <span class="xp-aura" aria-hidden="true"></span>
+          <span class="xp-track">
+            <span class="xp-fill" id="sign-xp-fill"><span class="xp-fill-cap"></span></span>
+            <span class="xp-ticks" aria-hidden="true"><i></i><i></i><i></i></span>
+          </span>
         </button>
 
         <header class="game-topbar">
           <div class="gt-left">
             <span id="hud-stage" class="gt-stage">第1局 · 枕仙桥</span>
             <span id="phase-badge" class="badge">准备阶段</span>
-            <button id="focus-badge" class="focus-badge hidden" title="点击取消集火">◎ 集火中</button>
+            <div id="countdown" class="wave-countdown hidden"></div>
+            <button id="focus-badge" class="focus-badge hidden" data-tip="点击取消集火">◎ 集火中</button>
           </div>
           <div class="gt-stats">
-            <span class="stat-chip coin" title="奇术点"><svg class="chip-ico" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10" fill="#ffc93c" stroke="#a45e12" stroke-width="2"/><circle cx="12" cy="12" r="6.5" fill="none" stroke="#fff1b8" stroke-width="1.6"/><path d="M12 7v10M9.5 9.5h5M9.5 14.5h5" stroke="#a45e12" stroke-width="1.6" stroke-linecap="round"/></svg><b id="hud-points">--</b></span>
-            <span class="stat-chip wave" title="轮次"><svg class="chip-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M5 21V4M5 5h13l-2.5 4L18 13H5"/></svg><b id="hud-round">第 - 轮</b></span>
-            <span class="stat-chip compact" title="弈棋术等级"><span class="chip-symbol">棋</span><b id="hud-level">Lv.1</b></span>
+            <span class="stat-chip coin" data-tip="奇术点"><svg class="chip-ico" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10" fill="#ffc93c" stroke="#a45e12" stroke-width="2"/><circle cx="12" cy="12" r="6.5" fill="none" stroke="#fff1b8" stroke-width="1.6"/><path d="M12 7v10M9.5 9.5h5M9.5 14.5h5" stroke="#a45e12" stroke-width="1.6" stroke-linecap="round"/></svg><b id="hud-points">--</b></span>
+            <span class="stat-chip compact" data-tip="已安置机关 / 上限"><svg class="chip-ico" viewBox="0 0 24 24" fill="none" stroke="#c78a48" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l6 3v5c0 4-2.6 7.4-6 10-3.4-2.6-6-6-6-10V6z"/></svg><b id="hud-towers">0/14</b></span>
+            <span class="stat-chip wave" data-tip="轮次"><svg class="chip-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M5 21V4M5 5h13l-2.5 4L18 13H5"/></svg><b id="hud-round">第 - 轮</b></span>
+            <span class="stat-chip compact" data-tip="弈棋术等级"><span class="chip-symbol">棋</span><b id="hud-level">Lv.1</b></span>
           </div>
           <div class="gt-right">
             <div id="skill-bar" class="gt-skills"></div>
-            <button id="btn-speed" class="speed-btn" title="倍速">1×</button>
-            <button id="btn-pause" class="round-btn" title="暂停 / 菜单" aria-label="暂停">
+            <button id="btn-speed" class="speed-btn" data-tip="倍速">1×</button>
+            <button id="btn-pause" class="round-btn" data-tip="暂停 / 菜单" aria-label="暂停">
               <svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor"><rect x="6" y="4" width="4" height="16" rx="1.5"/><rect x="14" y="4" width="4" height="16" rx="1.5"/></svg>
             </button>
           </div>
         </header>
 
-        <!-- 保卫萝卜标志性右下角大号开始按钮 -->
+        <!-- 仅第一轮准备阶段显示的大号开始游戏按钮，后续轮次选签后自动开始 -->
         <button id="btn-round" class="wave-start hidden">
-          <svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor"><path d="M7 4.5v15l12-7.5z"/></svg><span>开始本轮</span>
+          <svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor"><path d="M7 4.5v15l12-7.5z"/></svg><span>开始游戏</span>
         </button>
       </div>
 
       <div id="debug-panel" class="debug-panel hidden">
         <div class="debug-head" id="debug-drag" data-draggable="true">
           <span>调试工具 <span class="muted">（不写入存档）</span></span>
-          <button class="icon-close" id="btn-debug-close" aria-label="关闭调试面板" title="关闭">✕</button>
+          <div class="debug-head-actions">
+            <button class="icon-mini" id="btn-debug-collapse" aria-label="折叠调试面板" data-tip="折叠并吸附边缘">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h16"/></svg>
+            </button>
+            <button class="icon-close" id="btn-debug-close" aria-label="关闭调试面板" data-tip="关闭">✕</button>
+          </div>
         </div>
         <div class="debug-body" id="debug-body"></div>
       </div>
+      <button id="debug-collapsed" class="debug-collapsed hidden" data-draggable="true" aria-label="展开调试面板" data-tip="调试工具（拖动可换边吸附）">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M4 12h16M4 17h16"/><circle cx="9" cy="7" r="2.2" fill="#fffaf0"/><circle cx="15" cy="12" r="2.2" fill="#fffaf0"/><circle cx="10" cy="17" r="2.2" fill="#fffaf0"/></svg>
+      </button>
 
       <div id="modal" class="modal hidden"></div>
       <div id="toast" class="toast hidden"></div>

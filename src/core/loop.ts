@@ -26,6 +26,8 @@ export class FixedStepLoop {
     private readonly onFrame: (alpha: number, frameMs: number) => void,
     hz = 60,
     private readonly maxStepsPerFrame = 8,
+    /** 真实时间回调（秒）：不受倍速影响，仅供自动开波倒计时等墙钟计时使用。 */
+    private readonly onRealTime?: (realDt: number) => void,
   ) {
     this.hz = hz;
     this.dt = 1 / hz;
@@ -76,7 +78,9 @@ export class FixedStepLoop {
   private tick = (now: number): void => {
     const frameMs = now - this.lastTime;
     this.lastTime = now;
-    this.accumulator += Math.min(frameMs, 100) / 1000 * this.speed;
+    const realDt = Math.min(frameMs, 100) / 1000;
+    if (!this.paused) this.onRealTime?.(realDt);
+    this.accumulator += realDt * this.speed;
 
     const logicStart = performance.now();
     let steps = 0;

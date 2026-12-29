@@ -33,6 +33,9 @@ async function bootstrap(): Promise<void> {
       lastFrame = now;
       renderer.render(game.getSnapshot(), game.compiler.stats, dt);
     },
+    60,
+    8,
+    (realDt) => game.tickAutoStart(realDt),
   );
   const audio = new AudioManager();
   const ui = new AppUI(game, renderer, loop, audio);

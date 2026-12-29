@@ -3,7 +3,6 @@ import type { Registry } from './registry';
 import type {
   AggregateStats, GameEvent, GamePhase, GameStats, RuntimeTower, SignChoice,
 } from './types';
-import { AUTO_START_DELAY } from './constants';
 import { SignSystem } from './systems/signs';
 import { displaySignName } from './systems/labels';
 
@@ -26,6 +25,7 @@ export interface SignFlowState {
   rerollCount: number;
   disableNextRoundPoints: boolean;
   autoStartTimer: number;
+  autoStartDelay: number;
   compilerStats: AggregateStats;
   stats: GameStats;
   towers: RuntimeTower[];
@@ -139,7 +139,7 @@ export class SignFlow {
       c.phase = c.signReturnPhase;
     } else {
       c.phase = 'prep';
-      c.autoStartTimer = AUTO_START_DELAY;
+      c.autoStartTimer = c.autoStartDelay;
     }
     c.emit({ type: 'phase', text: c.phase });
     // 经验满时可能一次跨多个阈值或在波次选签期间累积，关闭当前弹窗后接续弹出

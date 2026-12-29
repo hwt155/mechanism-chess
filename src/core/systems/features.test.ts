@@ -123,12 +123,29 @@ describe('反应特效与界面返回（完整玩法开关开启）', () => {
     g.enterSignPhase();
     expect(g.skipSignPhase()).toBe(true);
     expect(g.autoStartTimer).toBe(AUTO_START_DELAY);
+    // 逻辑步进（含倍速多步）不会改变真实倒计时
     for (let i = 0; i < 60; i++) g.step(1 / 60);
     expect(g.phase).toBe('prep');
+    expect(g.autoStartTimer).toBe(AUTO_START_DELAY);
+    g.tickAutoStart(1);
     expect(g.autoStartTimer).toBeCloseTo(AUTO_START_DELAY - 1, 5);
-    for (let i = 0; i < 130; i++) g.step(1 / 60);
+    g.tickAutoStart(AUTO_START_DELAY);
     expect(g.phase).toBe('battle');
     expect(g.autoStartTimer).toBe(0);
+  });
+
+  it('自动开波时间可配置，限制在 3~30 秒且选签后按新时长倒计时', () => {
+    const g = new GameCore(catalog, Math.random, store());
+    g.startStage(1);
+    g.setAutoStartDelay(1);
+    expect(g.autoStartDelay).toBe(3);
+    g.setAutoStartDelay(60);
+    expect(g.autoStartDelay).toBe(30);
+    g.setAutoStartDelay(12);
+    expect(g.autoStartDelay).toBe(12);
+    g.enterSignPhase();
+    expect(g.skipSignPhase()).toBe(true);
+    expect(g.autoStartTimer).toBe(12);
   });
 
   it('波次结束清空残留特效与飘字，非战斗帧不再滞留', () => {

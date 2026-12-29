@@ -1,13 +1,14 @@
 import type { AudioManager } from '../audio/AudioManager';
 import type { SoundId } from '../audio/manifest';
-import type { GameCore } from '../core/game';
+import { URGENT_COUNTDOWN_SECONDS, type GameCore } from '../core/game';
 import type { FixedStepLoop } from '../core/loop';
 import type { AggregateStats, GameEvent } from '../core/types';
 import type { PixiRenderer } from '../render/PixiRenderer';
 import { DebugPanelController, type DebugHost } from './debug';
 import { ModalController, type ModalHost } from './modals';
+import { TooltipController } from './tooltip';
 import { buildPopoverHtml, stageCardsHtml } from './templates';
-import { $, SKILLS, SPEEDS, elementIcon, towerIcon, type ScreenKind } from './constants';
+import { $, SKILLS, SPEEDS, elementIcon, signXpAppearance, towerIcon, type ScreenKind } from './constants';
 
 /** 三段式界面控制器：主标题页 → 关卡选择页 → 全屏对局页。 */
 export class AppUI implements ModalHost, DebugHost {
@@ -425,19 +426,26 @@ export class AppUI implements ModalHost, DebugHost {
 
   private hidePopover(): void {
     $('tower-popover').classList.add('hidden');
+    this.renderer.setSelectedTower(null);
     if (!this.game.activeSkill) this.renderer.setHover(null);
   }
 
-  /** 刷新准备阶段自动开波倒计时徽章。 */
+  /** 刷新自动开波倒计时：>3 秒在棋盘上方显示横幅，≤3 秒在屏幕中央显示醒目开始倒计时。 */
   private updateCountdown(): void {
     const el = $('countdown');
     if (!el) return;
     const g = this.game;
     if (this.screen === 'game' && g.phase === 'prep' && g.autoStartTimer > 0) {
-      el.innerHTML = `⏱ 下一波 <b>${Math.ceil(g.autoStartTimer)}</b> 秒`;
+      const secs = Math.ceil(g.autoStartTimer);
+      const urgent = g.autoStartTimer <= URGENT_COUNTDOWN_SECONDS;
+      el.classList.toggle('urgent', urgent);
+      el.innerHTML = urgent
+        ? `<span class="cd-label">即将开始</span><span class="cd-num">${secs}</span><span class="cd-unit">秒后开波</span>`
+        : `⏱ 下一波 <b>${secs}</b> 秒`;
       el.classList.remove('hidden');
     } else {
       el.classList.add('hidden');
+      el.classList.remove('urgent');
     }
   }
 

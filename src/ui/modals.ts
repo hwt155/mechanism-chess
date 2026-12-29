@@ -1,16 +1,22 @@
 import type { AudioManager } from '../audio/AudioManager';
-import type { GameCore } from '../core/game';
+import { AUTO_START_DELAY, AUTO_START_DELAY_MAX, AUTO_START_DELAY_MIN, type GameCore } from '../core/game';
 import type { FixedStepLoop } from '../core/loop';
+import { displaySignName, resolveSignTarget } from '../core/systems/labels';
 import { rulesForElements } from '../core/variant';
 import type { PixiRenderer } from '../render/PixiRenderer';
 import {
-  BGM_ENABLED_KEY, BGM_VOLUME_KEY, CLOSE_ICON, ENABLE_ELEMENTS_KEY, FX_ALPHA_KEY,
+  AUTO_START_DELAY_KEY, BGM_ENABLED_KEY, BGM_VOLUME_KEY, CLOSE_ICON, ENABLE_ELEMENTS_KEY, FX_ALPHA_KEY,
   SFX_ENABLED_KEY, SFX_VOLUME_KEY, SHOW_END_HP_KEY, SHOW_HP_KEY,
-  $, type ModalKind, type ScreenKind,
+  TAB_ICON, $, type ModalKind, type ScreenKind,
 } from './constants';
 import {
-  codexItemsHtml, infoRowsHtml, resultModalHtml, signModalHtml,
+  infoRowsHtml, resultModalHtml, signModalHtml,
 } from './templates';
+import {
+  codexEnemyCardHtml, codexEnemyCardsHtml, codexSignCardsHtml, codexSignsByTower,
+  codexTowerCardsHtml, type CodexTab,
+} from './codex';
+import { signCardHtml, signMainIcon } from './signCard';
 import { bindIosSwitch, bindSnapRange } from './controls';
 
 /** 弹窗控制器对主界面的回调契约。 */
@@ -41,7 +47,14 @@ export class ModalController {
   /** 背景音乐开关与音量（0~100，默认开启且 100%）。 */
   bgmEnabled = true;
   bgmVolume = 100;
+  /** 选签后自动开始下一波的等待秒数（3~30，默认 5）。 */
+  autoStartDelay = AUTO_START_DELAY;
   private codexFromPause = false;
+  /** 图鉴当前选项卡。 */
+  private codexTab: CodexTab = 'tower';
+  /** 调试多选弹窗打开前的暂停状态，用于关闭时恢复。 */
+  private debugWasPaused = false;
+  private debugPickerKind: 'sign' | 'enemy' = 'sign';
 
   constructor(
     private readonly game: GameCore,
@@ -64,7 +77,11 @@ export class ModalController {
       const bgmRaw = bgmSaved === null || bgmSaved === '' ? NaN : Number(bgmSaved);
       if (Number.isFinite(sfxRaw) && sfxRaw >= 0 && sfxRaw <= 100) this.sfxVolume = Math.round(sfxRaw);
       if (Number.isFinite(bgmRaw) && bgmRaw >= 0 && bgmRaw <= 100) this.bgmVolume = Math.round(bgmRaw);
+      const delaySaved = localStorage.getItem(AUTO_START_DELAY_KEY);
+      const delayRaw = delaySaved === null || delaySaved === '' ? NaN : Number(delaySaved);
+      if (Number.isFinite(delayRaw)) this.autoStartDelay = Math.min(AUTO_START_DELAY_MAX, Math.max(AUTO_START_DELAY_MIN, Math.round(delayRaw)));
     } catch { /* 忽略隐私模式 */ }
+    this.game.setAutoStartDelay(this.autoStartDelay);
     this.renderer.setShowHp(this.showHp);
     this.renderer.setShowEndHp(this.showEndHp);
     this.renderer.setFxAlpha(this.fxAlpha);
@@ -234,6 +251,13 @@ export class ModalController {
                 <output id="fx-alpha-value">${this.fxAlpha}%</output>
               </div>
             </div>
+            <div class="setting-row slider-row">
+              <span>自动开始下一波时间<small>选签后自动开波，范围 ${AUTO_START_DELAY_MIN}~${AUTO_START_DELAY_MAX} 秒</small></span>
+              <div class="setting-slider">
+                <input type="range" id="auto-start-range" min="${AUTO_START_DELAY_MIN}" max="${AUTO_START_DELAY_MAX}" step="1" value="${this.autoStartDelay}" />
+                <output id="auto-start-value">${this.autoStartDelay}s</output>
+              </div>
+            </div>
           </div>
         </div>
         <div class="settings-pane hidden" id="settings-pane-audio" data-settings-pane="audio" role="tabpanel">
@@ -302,6 +326,14 @@ export class ModalController {
       $('fx-alpha-value').textContent = `${v}%`;
       this.renderer.setFxAlpha(v);
       try { localStorage.setItem(FX_ALPHA_KEY, String(v)); } catch { /* 忽略 */ }
+    });
+    bindSnapRange($('auto-start-range') as HTMLInputElement, (v) => {
+      const clamped = Math.min(AUTO_START_DELAY_MAX, Math.max(AUTO_START_DELAY_MIN, v));
+      if (clamped === this.autoStartDelay) return;
+      this.autoStartDelay = clamped;
+      $('auto-start-value').textContent = `${clamped}s`;
+      this.game.setAutoStartDelay(clamped);
+      try { localStorage.setItem(AUTO_START_DELAY_KEY, String(clamped)); } catch { /* 忽略 */ }
     });
     $('sfx-enabled-toggle').addEventListener('change', (ev) => {
       this.sfxEnabled = (ev.target as HTMLInputElement).checked;
