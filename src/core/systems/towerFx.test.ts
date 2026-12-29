@@ -164,4 +164,21 @@ describe('机关转向与专属战斗表现', () => {
       expect(scene.g.towers.some((t) => t.defId === id)).toBe(false);
     }
   });
+
+  it('恒常机关与无限轰转让绊缚/诡雷生效后进入 15s 自我修复并可再次触发', () => {
+    for (const [defId, signId] of [['bind', 'ling_57'], ['mine', 'ling_54']] as const) {
+      const scene = setup(defId);
+      scene.g.debugGrantSign(signId);
+      for (let i = 0; i < 10; i++) scene.g.step(1 / 60);
+      expect(scene.g.towers.some((t) => t.defId === defId)).toBe(true);
+      expect(scene.t.cooldownMax).toBeCloseTo(15);
+      expect(scene.t.cooldown).toBeGreaterThan(0);
+      // 冷却结束后恢复可用，敌人仍在射程内则再次触发
+      scene.t.cooldown = 0.05;
+      scene.t.cooldownMax = 0;
+      scene.g.step(0.1);
+      expect(scene.g.towers.some((t) => t.defId === defId)).toBe(true);
+      expect(scene.t.cooldownMax).toBeCloseTo(15);
+    }
+  });
 });

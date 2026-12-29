@@ -685,7 +685,7 @@ export class CombatSystem {
           kind: 'rope', x: target.x, y: target.y, x2: t.x, y2: t.y,
           radius: target.radius + 8, ttl: 0.65, maxTtl: 0.65, element: 'bind',
         });
-        if (!ctx.stats.towers.bind?.behaviors?.has('repairBind')) ctx.towers.splice(i, 1);
+        if (!this.triggerSet.has('repairBind')) ctx.towers.splice(i, 1);
         else enterSilence(t, REPAIR_SILENCE_SEC);
       } else if (def.id === 'mine') {
         ctx.emit({ type: 'attack', tower: 'mine', element: def.element, x: t.x, y: t.y });
