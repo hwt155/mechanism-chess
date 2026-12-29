@@ -30,6 +30,19 @@ export function returnToMenu(game: GameCore): void {
   game.emit({ type: 'phase', text: 'menu' });
 }
 
+/**
+ * 无限模式随机挑选棋阵地图：以基准棋阵为候选，优先避开上一局地图，
+ * 使进入游戏与重新开始都会换图。返回对应 stage 编号（仅用于地图索引）。
+ */
+function pickEndlessStage(game: GameCore): number {
+  const candidates = game.catalog.maps.stages.filter((s) => !s.mirrorX);
+  if (candidates.length === 0) return 1;
+  const prevMap = game.endless ? game.registry.stageByNo.get(game.stage)?.map : undefined;
+  const pool = prevMap ? candidates.filter((s) => s.map !== prevMap) : candidates;
+  const list = pool.length > 0 ? pool : candidates;
+  return list[Math.floor(game.rng() * list.length)].stage;
+}
+
 /** 开启指定棋阵，重置局内状态、禁用元素与灵签编译缓存。 */
 export function startStage(game: GameCore, stageNo: number, endless = false): void {
   recordEndlessBest(game);
@@ -37,7 +50,7 @@ export function startStage(game: GameCore, stageNo: number, endless = false): vo
     game.emit({ type: 'message', text: '该棋阵尚未解锁' });
     return;
   }
-  game.stage = Math.max(1, Math.min(10, stageNo));
+  game.stage = endless ? pickEndlessStage(game) : Math.max(1, Math.min(10, stageNo));
   game.endless = endless;
   game.round = 1;
   game.wave = 1;

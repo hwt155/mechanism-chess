@@ -137,6 +137,26 @@ describe('无限模式最高波次统计', () => {
   });
 });
 
+describe('无限模式随机换图', () => {
+  it('进入与重新开始都会换图，剧情模式仍固定按指定棋阵', () => {
+    const game = new GameCore(catalog, rng(), memoryStore());
+    const mapOf = () => game.registry.stageByNo.get(game.stage)!.map;
+    game.startStage(1, true);
+    const seen = new Set<string>([mapOf()]);
+    for (let i = 0; i < 12; i++) {
+      const prev = mapOf();
+      game.startStage(game.stage, true);
+      expect(mapOf()).not.toBe(prev);
+      seen.add(mapOf());
+    }
+    expect(seen.size).toBeGreaterThan(1);
+    game.unlockedStage = 3;
+    game.startStage(3);
+    expect(game.stage).toBe(3);
+    expect(mapOf()).toBe('chunjihui');
+  });
+});
+
 describe('102 枚灵妙签声明式映射', () => {
   it('每枚签都映射到至少一条 Modifier', () => {
     for (const sign of catalog.signs.signs) {

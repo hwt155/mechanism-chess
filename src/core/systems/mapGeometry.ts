@@ -3,7 +3,7 @@ import type { Registry } from '../registry';
 
 /**
  * 解析当前棋阵的路径网格坐标。
- * 镜像局按 20 列棋盘水平翻转；无限模式固定使用基准棋阵。
+ * 镜像局按 20 列棋盘水平翻转；无限模式按随机选定的 stage 读取对应地图。
  */
 export function resolveStagePaths(
   registry: Registry, stage: number, endless: boolean,

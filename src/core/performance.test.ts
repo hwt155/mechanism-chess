@@ -40,7 +40,8 @@ describe('无限叠加与性能压测', () => {
   it('无限模式可连续推进多波且实体与核心状态稳定', () => {
     const game = new GameCore(catalog, rng());
     game.startStage(1, true);
-    const pads = catalog.maps.maps[0].pads;
+    const map = game.registry.mapById.get(game.registry.stageByNo.get(game.stage)!.map)!;
+    const pads = map.pads;
     const cell = catalog.maps.meta.grid!.cellPx;
     for (let i = 0; i < Math.min(14, pads.length); i++) {
       const [c, r] = pads[i];
@@ -62,7 +63,8 @@ describe('无限叠加与性能压测', () => {
   it('高负载 200 敌人 + 14 机关模拟 600 步不抛异常且耗时可控', () => {
     const game = new GameCore(catalog, rng());
     game.startStage(1, true);
-    const pads = catalog.maps.maps[0].pads;
+    const map = game.registry.mapById.get(game.registry.stageByNo.get(game.stage)!.map)!;
+    const pads = map.pads;
     const cell = catalog.maps.meta.grid!.cellPx;
     for (let i = 0; i < 14; i++) {
       const [c, r] = pads[i];
