@@ -165,7 +165,7 @@
   background: rgba(74,49,25,0.72); color: #fff; font-size: 15px; font-weight: 900;
 }
 
-/* 右下角大号「开始本轮」按钮 */
+/* 右下角大号「开始游戏」按钮（仅第一轮准备显示） */
 .wave-start {
   position: absolute; right: 22px; bottom: 22px; z-index: 8;
   display: inline-flex; align-items: center; gap: 8px; padding: 0 24px; height: 58px;

@@ -315,11 +315,12 @@ export class AppUI implements ModalHost, DebugHost {
         this.refresh();
       } else if (ev.code === 'Space' && this.screen === 'game') {
         ev.preventDefault();
-        if (this.game.phase === 'prep') this.game.startRound();
+        if (this.game.phase === 'prep' && this.game.round === 1 && this.game.wave === 1) this.game.startRound();
       } else if ((ev.key === 'q' || ev.key === 'Q') && this.screen === 'game') {
         if (this.game.claimXpSignPick()) this.refresh();
       } else if (ev.key === 'Escape') {
-        if (this.screen === 'game' && this.modal !== 'none') this.modals.resumeFromPause();
+        if (this.modal === 'debug-sign' || this.modal === 'debug-enemy') this.modals.closeDebugPicker();
+        else if (this.screen === 'game' && this.modal !== 'none') this.modals.resumeFromPause();
         else if (this.modal === 'codex') this.closeModal();
         else {
           this.game.selectSkill(null);
@@ -482,9 +483,10 @@ export class AppUI implements ModalHost, DebugHost {
     $('hud-stage').textContent = g.endless ? '无限模式' : `第${g.stage}局 · ${map?.name ?? ''}`;
     $('hud-level').textContent = `Lv.${g.level}`;
     $('hud-points').textContent = g.phase === 'menu' ? '--' : String(g.points);
+    $('hud-towers').textContent = `${g.towers.length}/${g.maxTowers}`;
     $('hud-round').textContent = g.phase === 'menu' ? '第 - 轮'
-      : g.endless ? `无限模式 · 第 ${g.wave} 波` : `第 ${g.round}/${g.totalRounds} 轮`;
-    $('btn-round').classList.toggle('hidden', g.phase !== 'prep');
+      : g.endless ? `第 ${g.wave} 波` : `第 ${g.round}/${g.totalRounds} 轮`;
+    $('btn-round').classList.toggle('hidden', !(g.phase === 'prep' && g.round === 1 && g.wave === 1));
     $('focus-badge').classList.toggle('hidden', g.focusEnemyId === null);
     $('btn-speed').textContent = `${this.speed}×`;
 
