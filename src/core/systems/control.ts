@@ -122,6 +122,27 @@ export function recomputeSlow(e: RuntimeEnemy, cfg: ControlResistConfig): number
   return e.slowFactor;
 }
 
+/**
+ * 统一清空敌人的瞬时控制态（冻结/禁锢/减速/免控窗/递减与蛰霆层数）。
+ * 保留 tier 与按波次计算的免疫档参数，供关闭元素玩法或切关时复位。
+ * 写操作全部经本模块集中管理，避免外部直接改写控制字段。
+ */
+export function clearControlState(e: RuntimeEnemy): void {
+  e.frozenTimer = 0;
+  e.bindTimer = 0;
+  e.slowFactor = 1;
+  e.slowTimer = 0;
+  const c = e.control;
+  c.immuneTimer = 0;
+  c.ccStreak = 0;
+  c.ccDecayTimer = 0;
+  c.slowSources.clear();
+  c.knockStreak = 0;
+  c.knockDecayTimer = 0;
+  c.electroStacks = 0;
+  c.electroStackTimer = 0;
+}
+
 /** 结算击退距离（不含路径推进）；首领档按免疫档与连续击退次数衰减。 */
 export function applyKnockback(e: RuntimeEnemy, dist: number, cfg: ControlResistConfig): number {
   const c = e.control;

@@ -118,6 +118,12 @@ describe('纯伤害玩法变体（开关式关闭）', () => {
     expect(g.castSkill(e.x, e.y)).toBe(true);
     expect(e.auras.has('pyro')).toBe(true);
     e.frozenTimer = 3;
+    e.bindTimer = 3;
+    e.slowFactor = 0.5;
+    e.slowTimer = 5;
+    e.control.immuneTimer = 2;
+    e.control.ccStreak = 2;
+    e.control.slowSources.set('collect', { slow: 0.5, timer: 5 });
     e.dotTimer = 4;
     e.dotDps = 100;
 
@@ -126,6 +132,12 @@ describe('纯伤害玩法变体（开关式关闭）', () => {
     expect(g.enemies[1].shield).toBeNull();
     expect(e.auras.size).toBe(0);
     expect(e.frozenTimer).toBe(0);
+    expect(e.bindTimer).toBe(0);
+    expect(e.slowFactor).toBe(1);
+    expect(e.slowTimer).toBe(0);
+    expect(e.control.immuneTimer).toBe(0);
+    expect(e.control.ccStreak).toBe(0);
+    expect(e.control.slowSources.size).toBe(0);
     expect(e.dotTimer).toBe(0);
     expect(g.effects.some((f) => f.kind === 'reaction')).toBe(false);
     g.selectSkill('hydro');

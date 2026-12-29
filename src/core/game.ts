@@ -18,6 +18,7 @@ import {
   rotateTower, snapToPad, towerRange, type TowerState,
 } from './systems/build';
 import { pickEnemyAt } from './systems/targeting';
+import { clearControlState } from './systems/control';
 import { ProgressionStore, type SaveStore } from './progression';
 import { SignFlow, type SignFlowState } from './signFlow';
 import { DebugActions, type DebugHost } from './debug';
@@ -132,7 +133,7 @@ export class GameCore implements TowerState, SignFlowState, DebugHost {
     if (!this.rules.enableReactions) {
       for (const e of this.enemies) {
         e.auras.clear();
-        e.frozenTimer = 0;
+        clearControlState(e);
         e.dotTimer = 0;
         e.dotDps = 0;
         e.dotElement = '';
