@@ -180,7 +180,7 @@ export class AppUI implements ModalHost, DebugHost {
     $('btn-round').addEventListener('click', () => this.game.startRound());
     $('btn-pause').addEventListener('click', () => {
       if (this.loop.isPaused()) this.modals.resumeFromPause();
-      else this.modals.openPauseModal(false);
+      else this.modals.openPauseModal();
     });
     $('btn-speed').addEventListener('click', () => {
       this.loop.setSpeed(this.speedCycle());
@@ -208,12 +208,9 @@ export class AppUI implements ModalHost, DebugHost {
       'btn-speed': 'ui.tab',
       'focus-badge': 'ui.click',
       'sign-xp-bar': 'ui.click',
-      'pause-resume': 'ui.confirm',
       'pause-restart': 'ui.open',
-      'pause-info': 'ui.tab',
       'pause-codex': 'ui.open',
       'pause-settings': 'ui.open',
-      'pause-debug': 'ui.tab',
       'pause-exit': 'ui.cancel',
       'confirm-cancel': 'ui.cancel',
       'confirm-ok': 'ui.confirm',

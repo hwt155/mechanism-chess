@@ -109,19 +109,22 @@ export class ModalController {
   onModalBackdropClick(): void {
     switch (this.modal) {
       case 'pause':
-      case 'pause-info':
         this.resumeFromPause();
         break;
       case 'settings':
       case 'confirm-restart':
-        this.openPauseModal(false);
+        this.openPauseModal();
         break;
       case 'codex':
-        if (this.codexFromPause) this.openPauseModal(false);
+        if (this.codexFromPause) this.openPauseModal();
         else this.closeModal();
         break;
       case 'sign':
         // 选签必须显式选签、刷新或点击「跳过选签」，避免误触遮罩直接跳过
+        break;
+      case 'debug-sign':
+      case 'debug-enemy':
+        this.closeDebugPicker();
         break;
       case 'result':
         this.game.returnToMenu();
@@ -134,38 +137,28 @@ export class ModalController {
     }
   }
 
-  /** 打开暂停菜单或其对局信息子页。 */
-  openPauseModal(showInfo: boolean): void {
+  /** 打开暂停菜单：重新开始、图鉴、设置与退出对局。 */
+  openPauseModal(): void {
     this.loop.setPaused(true);
     this.host.audio.setPaused(true);
-    this.modal = showInfo ? 'pause-info' : 'pause';
-    const body = showInfo ? infoRowsHtml(this.game) : `
-      <div class="pause-actions">
-        <button class="btn primary" id="pause-resume">▶ 继续</button>
-        <button class="btn" id="pause-restart">↻ 重新开始</button>
-        <button class="btn" id="pause-info">ⓘ 对局信息</button>
-        <button class="btn" id="pause-codex">📖 图鉴</button>
-        <button class="btn" id="pause-settings">⚙ 设置</button>
-        <button class="btn" id="pause-debug">🛠 调试</button>
-        <button class="btn danger" id="pause-exit">⌂ 退出对局</button>
-      </div>`;
+    this.modal = 'pause';
     $('modal').innerHTML = `<div class="modal-box pause-box">
-      <div class="modal-head"><h2>${showInfo ? '对局信息' : '暂停'}</h2>${CLOSE_ICON}</div>
-      <div class="modal-scroll">${body}</div>
+      <div class="modal-head"><h2>暂停</h2>${CLOSE_ICON}</div>
+      <div class="modal-scroll">
+        <div class="pause-actions">
+          <button class="btn primary" id="pause-restart">↻ 重新开始</button>
+          <button class="btn" id="pause-codex">📖 图鉴</button>
+          <button class="btn" id="pause-settings">⚙ 设置</button>
+          <button class="btn danger" id="pause-exit">⌂ 退出对局</button>
+        </div>
+      </div>
     </div>`;
     $('modal').classList.remove('hidden');
     $('modal-close').addEventListener('click', () => this.resumeFromPause());
-    $('pause-resume')?.addEventListener('click', () => this.resumeFromPause());
-    $('pause-info')?.addEventListener('click', () => this.openPauseModal(true));
-    $('pause-codex')?.addEventListener('click', () => this.openCodex(true));
-    $('pause-settings')?.addEventListener('click', () => this.openSettingsModal());
-    $('pause-debug')?.addEventListener('click', () => {
-      // 收起暂停遮罩以保持调试面板可拖动、不遮挡对局按钮
-      this.resumeFromPause();
-      this.host.setDebugOpen(true);
-    });
-    $('pause-restart')?.addEventListener('click', () => this.openRestartConfirmModal());
-    $('pause-exit')?.addEventListener('click', () => {
+    $('pause-codex').addEventListener('click', () => this.openCodex(true));
+    $('pause-settings').addEventListener('click', () => this.openSettingsModal());
+    $('pause-restart').addEventListener('click', () => this.openRestartConfirmModal());
+    $('pause-exit').addEventListener('click', () => {
       this.game.returnToMenu();
       this.resumeFromPause();
       this.host.setScreen('stages');
@@ -187,8 +180,8 @@ export class ModalController {
       </div></div>
     </div>`;
     $('modal').classList.remove('hidden');
-    $('modal-close').addEventListener('click', () => this.openPauseModal(false));
-    $('confirm-cancel').addEventListener('click', () => this.openPauseModal(false));
+    $('modal-close').addEventListener('click', () => this.openPauseModal());
+    $('confirm-cancel').addEventListener('click', () => this.openPauseModal());
     $('confirm-ok').addEventListener('click', () => {
       this.game.startStage(this.game.stage, this.game.endless);
       this.resumeFromPause();
@@ -231,15 +224,16 @@ export class ModalController {
     });
   }
 
-  /** 设置弹窗：通用（元素玩法、血量显示、特效透明度）与音效（战斗音效、背景音乐）双选项卡。 */
+  /** 设置弹窗：通用、音效与对局信息三选项卡。 */
   openSettingsModal(): void {
     this.modal = 'settings';
     $('modal').innerHTML = `<div class="modal-box settings-box">
       <div class="modal-head"><h2>设置</h2>${CLOSE_ICON}</div>
       <div class="settings-tabs" role="tablist">
         <span class="settings-tab-indicator" aria-hidden="true"></span>
-        <button type="button" class="settings-tab active" data-settings-tab="general" role="tab" aria-selected="true" aria-controls="settings-pane-general">通用</button>
-        <button type="button" class="settings-tab" data-settings-tab="audio" role="tab" aria-selected="false" aria-controls="settings-pane-audio">音效</button>
+        <button type="button" class="settings-tab active" data-settings-tab="general" role="tab" aria-selected="true" aria-controls="settings-pane-general">${TAB_ICON.general}通用</button>
+        <button type="button" class="settings-tab" data-settings-tab="audio" role="tab" aria-selected="false" aria-controls="settings-pane-audio">${TAB_ICON.audio}音效</button>
+        <button type="button" class="settings-tab" data-settings-tab="info" role="tab" aria-selected="false" aria-controls="settings-pane-info">${TAB_ICON.info}对局</button>
       </div>
       <div class="modal-scroll">
         <div class="settings-pane" id="settings-pane-general" data-settings-pane="general" role="tabpanel">
@@ -285,11 +279,15 @@ export class ModalController {
             </div>
           </div>
         </div>
+        <div class="settings-pane hidden" id="settings-pane-info" data-settings-pane="info" role="tabpanel">
+          <div class="settings-pane-title">对局信息</div>
+          ${infoRowsHtml(this.game)}
+        </div>
       </div>
     </div>`;
     $('modal').classList.remove('hidden');
-    this.activateSettingsTab('general', 0);
-    $('modal-close').addEventListener('click', () => this.openPauseModal(false));
+    this.activateTabs('data-settings-tab', 'data-settings-pane', 'general', 0);
+    $('modal-close').addEventListener('click', () => this.openPauseModal());
     const tabs = Array.from($('modal').querySelectorAll<HTMLButtonElement>('[data-settings-tab]'));
     tabs.forEach((btn) => {
       btn.addEventListener('click', () => {
@@ -297,7 +295,7 @@ export class ModalController {
         if (!target || btn.classList.contains('active')) return;
         const from = tabs.findIndex((b) => b.classList.contains('active'));
         const to = tabs.indexOf(btn);
-        this.activateSettingsTab(target, to > from ? 1 : -1);
+        this.activateTabs('data-settings-tab', 'data-settings-pane', target, to > from ? 1 : -1);
         this.host.audio.play('ui.tab');
       });
     });
@@ -681,9 +679,11 @@ export class ModalController {
       : '关闭后按纯伤害结算，无反应、护盾与主动战技';
   }
 
-  /** 刷新暂停信息子页的统计行。 */
+  /** 刷新设置弹窗「对局」选项卡中的统计行。 */
   updatePauseInfo(): void {
-    if (this.modal === 'pause-info') $('modal').querySelector('.info-block')!.innerHTML = infoRowsHtml(this.game);
+    if (this.modal !== 'settings') return;
+    const block = $('modal').querySelector('.settings-box .info-block');
+    if (block) block.innerHTML = infoRowsHtml(this.game);
   }
 
 }

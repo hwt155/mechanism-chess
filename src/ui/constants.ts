@@ -8,7 +8,17 @@ export const towerIcon = (id: string) => `/assets/official/sprites/tower-${TOWER
 export const signIcon = (type: string) => `/assets/official/sprites/sign-${type}.png`;
 export const elementIcon = (id: string) => `/assets/official/sprites/element-${id}.png`;
 
-export const CLOSE_ICON = '<button class="modal-close" id="modal-close" aria-label="关闭" title="关闭">✕</button>';
+export const CLOSE_ICON = '<button class="modal-close" id="modal-close" aria-label="关闭" data-tip="关闭">✕</button>';
+
+/** 设置与图鉴弹窗选项卡的图标 + 文字组合图标。 */
+export const TAB_ICON: Record<string, string> = {
+  general: '<svg class="tab-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/><circle cx="9" cy="7" r="2.2" fill="#fffdf6"/><circle cx="15" cy="12" r="2.2" fill="#fffdf6"/><circle cx="11" cy="17" r="2.2" fill="#fffdf6"/></svg>',
+  audio: '<svg class="tab-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 5L6 9H3v6h3l5 4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/><path d="M18.5 5.5a9 9 0 0 1 0 13"/></svg>',
+  tower: '<svg class="tab-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l6 3v5c0 4-2.6 7.4-6 10-3.4-2.6-6-6-6-10V6z"/><path d="M12 8v7M9 11h6"/></svg>',
+  enemy: '<svg class="tab-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 10a7 7 0 0 1 14 0v5a3 3 0 0 1-3 3h-1l-2-2-2 2H8a3 3 0 0 1-3-3z"/><circle cx="9.5" cy="11" r="1.2" fill="currentColor" stroke="none"/><circle cx="14.5" cy="11" r="1.2" fill="currentColor" stroke="none"/></svg>',
+  sign: '<svg class="tab-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3h12a2 2 0 0 1 2 2v14l-4-2-4 2-4-2-4 2V5a2 2 0 0 1 2-2z"/><path d="M9 8h6M9 12h6"/></svg>',
+  info: '<svg class="tab-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v5"/><circle cx="12" cy="8" r="1" fill="currentColor" stroke="none"/></svg>',
+};
 export const SHOW_HP_KEY = 'jgqt_show_hp_v1';
 export const SHOW_END_HP_KEY = 'jgqt_show_end_hp_v1';
 export const FX_ALPHA_KEY = 'jgqt_fx_alpha_v1';
