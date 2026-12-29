@@ -387,7 +387,7 @@ export class AppUI implements ModalHost, DebugHost {
     };
   }
 
-  /** 点击已有棋子：保卫萝卜式操作气泡，风/驱斥提供左右 90° 转向，另有铲除返还 80%。 */
+  /** 点击已有棋子：显示攻击范围并弹出操作气泡，风/驱斥提供左右 90° 转向，另有铲除返还 80%。 */
   private showTowerPopover(id: number): void {
     const pop = $('tower-popover');
     const t = this.game.towers.find((x) => x.id === id);

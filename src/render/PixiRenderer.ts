@@ -1,11 +1,13 @@
-import { Application, Assets, Container, Graphics, Sprite, Text, Texture } from 'pixi.js';
+import { Application, Assets, Container, Graphics, Rectangle, Sprite, Text, Texture } from 'pixi.js';
 import type { Catalog } from '../data/schema';
 import type { AggregateStats, GameSnapshot, RuntimeEnemy, RuntimeTower } from '../core/types';
 import { computeTowerRange } from '../core/systems/combat';
 import { SKILL_RADIUS } from '../core/game';
 import { BoardPainter, type RenderContext, type TextOptions } from './boardPainter';
 import { drawEnemy, enemyVisualRadius } from './enemyPainter';
+import { drawEnemyPreview } from './enemyShapes';
 import { drawFocusLock } from './focusPainter';
+import { drawTowerRange } from './rangePainter';
 import { drawReactionShape } from './reactionShapes';
 import {
   drawEffect as drawCombatEffect, drawProjectile as drawCombatProjectile,
@@ -299,8 +301,7 @@ export class PixiRenderer implements RenderContext {
     if (t.id === this.selectedTowerId) {
       const range = computeTowerRange(def, this.compilerStats());
       const r = this.acquire();
-      r.circle(t.x, t.y, range).stroke({ width: 1.5, color: 0xe9cf8e, alpha: 0.8 });
-      r.circle(t.x, t.y, range).fill({ color: 0xe9cf8e, alpha: 0.06 });
+      drawTowerRange(r, t, def, range, this.elapsed);
       this.overlayLayer.addChild(r);
     }
   }
