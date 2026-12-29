@@ -9,14 +9,100 @@ export interface EnemyRenderContext extends RenderContext {
   readonly enemyLayer: Container;
   readonly showHp: boolean;
   text(str: string, x: number, y: number, opts?: TextOptions): void;
-  sprite(tex: Texture | undefined, x: number, y: number, size: number, alpha?: number, layer?: Container): void;
+  sprite(
+    tex: Texture | undefined, x: number, y: number, size: number,
+    alpha?: number, layer?: Container, tint?: number, flipX?: boolean, rotation?: number,
+  ): void;
   elementTexture(id: string): Texture | undefined;
 }
 
+/** 悬浮/飞行原型：三姿态循环呈现漂浮与振翼，而非地面迈步。 */
+export const FLYING_ENEMIES = new Set(['ruinHunter', 'miniRuinHunter', 'abyssMage', 'miniAbyssMage']);
+
+/**
+ * 按官方全身设计图体型设定各敌人的视觉尺寸系数。
+ * 只作用于渲染层，逻辑 radius 保持不变，不影响命中判定与战斗数值。
+ */
+export const ENEMY_SIZE_SCALE: Record<string, number> = {
+  hillichurl: 1.00,
+  archer: 0.88,
+  shaman: 0.94,
+  brute: 1.32,
+  abyssMage: 1.20,
+  ruinGuard: 1.52,
+  ruinHunter: 1.34,
+  bossCryo: 1.44,
+  bossGeo: 1.48,
+  bossElectro: 1.44,
+  miniBrute: 1.32,
+  miniAbyssMage: 1.20,
+  miniRuinGuard: 1.52,
+  miniRuinHunter: 1.34,
+};
+
+/** 无限模式精英槽位与小/大首领的额外体型倍率。 */
+const ELITE_SIZE_SCALE = 1.15;
+const BOSS_SIZE_SCALE: Record<'mini' | 'major', number> = { mini: 1.10, major: 1.24 };
+
+/** 渲染用视觉半径：种类基准 × 精英 × 首领档位。 */
+export function enemyVisualRadius(e: RuntimeEnemy): number {
+  const base = ENEMY_SIZE_SCALE[e.defId] ?? 1;
+  const elite = e.elite ? ELITE_SIZE_SCALE : 1;
+  const boss = e.bossTier ? BOSS_SIZE_SCALE[e.bossTier] : 1;
+  return e.radius * base * elite * boss;
+}
+
+export interface EnemyPose {
+  /** 五帧序列索引：0 站立、1/2 走路左右手脚交替、3/4 跑步左右手脚交替。 */
+  frame: number;
+  /** 上下起伏像素（脚底贴地的同时呈现步态微弹或悬浮）。 */
+  bob: number;
+  /** 轻微摆动弧度。 */
+  tilt: number;
+}
+
+/**
+ * 按敌人速度、路径方向与受控状态计算动画姿态。逻辑核心不参与，纯渲染层按渲染时钟驱动。
+ * 0 站立为受控/待命帧；1/2、3/4 为同方向、手脚交替的走路/跑步两帧，
+ * 由 `enemyShapes.ts` 矢量骨骼参数化驱动（形象、朝向与武器保持不变）。
+ * 垂直路径播放走路交替帧，水平路径播放跑步交替帧，飞行原型循环三姿态悬浮。
+ */
+export function enemyPose(e: RuntimeEnemy, elapsed: number, vertical = false): EnemyPose {
+  const idle = e.frozenTimer > 0 || e.bindTimer > 0 || e.speed <= 0 || e.slowFactor <= 0;
+  if (idle) return { frame: 0, bob: 0, tilt: 0 };
+  if (FLYING_ENEMIES.has(e.defId)) {
+    const phase = elapsed * (e.speed >= 60 ? 4.5 : 3.1) + e.id * 0.37;
+    const frames = [0, 1, 2, 1];
+    return {
+      frame: frames[Math.floor(phase * 1.5) % frames.length],
+      bob: Math.sin(phase * 2.4) * 2.6,
+      tilt: 0,
+    };
+  }
+  const rate = vertical ? 2.2 + e.speed / 20 : 3.6 + e.speed / 12;
+  const step = elapsed * rate + e.id * 0.37;
+  const frames = vertical ? [1, 2] : [3, 4];
+  return {
+    frame: frames[Math.floor(step) % frames.length],
+    bob: Math.abs(Math.sin(step * Math.PI)) * 1.8,
+    tilt: Math.sin(step * Math.PI * 2) * 0.02,
+  };
+}
+
+/**
+ * 按行进方向返回是否水平镜像：矢量步态默认面朝左，
+ * 因此水平向右行进时镜像，向左行进时保留原朝向；垂直路径的正面/悬浮帧不镜像。
+ */
+export function enemyFlipX(_e: RuntimeEnemy, facing: number, vertical = false): boolean {
+  return !vertical && facing > 0;
+}
+
 /** 敌人：原型外形 + 数值血条/护盾条 + 图标化元素附着 + 状态徽记。 */
-export function drawEnemy(ctx: EnemyRenderContext, e: RuntimeEnemy, views: Map<number, Graphics>): void {
+export function drawEnemy(
+  ctx: EnemyRenderContext, e: RuntimeEnemy, views: Map<number, Graphics>, facing = 1, vertical = false,
+): void {
   const g = ctx.acquire();
-  const r = e.radius;
+  const r = enemyVisualRadius(e);
 
   if (e.slowFactor < 0.95) g.circle(e.x, e.y, r + 5).stroke({ width: 1.4, color: 0x6fb3d9, alpha: 0.65 });
   if (e.markTimer > 0) {
@@ -43,7 +129,11 @@ export function drawEnemy(ctx: EnemyRenderContext, e: RuntimeEnemy, views: Map<n
     g.circle(e.x - r - 3, e.y + 3, 2.6).fill({ color: col, alpha: 0.85 });
     g.circle(e.x + r + 3, e.y - 3, 2.6).fill({ color: col, alpha: 0.85 });
   }
-  drawEnemyBody(g, e);
+  // 官方设计图风格 Q 版矢量：0 站立 / 1-2 走路交替 / 3-4 跑步交替，按行进方向镜像
+  const pose = enemyPose(e, ctx.elapsed, vertical);
+  const flipX = enemyFlipX(e, facing, vertical);
+  const posed = pose.bob ? { ...e, y: e.y - pose.bob } : e;
+  drawEnemyBody(g, posed, pose.frame, flipX, r);
 
   if (e.bossTier) {
     const major = e.bossTier === 'major';
@@ -65,7 +155,7 @@ export function drawEnemy(ctx: EnemyRenderContext, e: RuntimeEnemy, views: Map<n
 
   const tier = e.bossTier;
   const w = tier ? Math.max(54, r * 3.4) : Math.max(28, r * 2.7);
-  const barY = e.y - r - (e.shield ? 24 : 14);
+  const barY = e.y - r * 2.0 - (e.shield ? 12 : 2);
   const hpRatio = Math.max(0, e.hp / e.maxHp);
 
   const hb = ctx.acquire();

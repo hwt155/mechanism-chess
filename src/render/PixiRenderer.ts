@@ -4,10 +4,13 @@ import type { AggregateStats, GameSnapshot, RuntimeEnemy, RuntimeTower } from '.
 import { computeTowerRange } from '../core/systems/combat';
 import { SKILL_RADIUS } from '../core/game';
 import { BoardPainter, type RenderContext, type TextOptions } from './boardPainter';
-import { drawEnemy } from './enemyPainter';
+import { drawEnemy, enemyVisualRadius } from './enemyPainter';
 import { drawFocusLock } from './focusPainter';
 import { drawReactionShape } from './reactionShapes';
-import { drawEffect as drawCombatEffect, drawProjectile as drawCombatProjectile, drawTowerAura } from './combatFx';
+import {
+  drawEffect as drawCombatEffect, drawProjectile as drawCombatProjectile,
+  drawTowerAura, drawTowerSilence,
+} from './combatFx';
 import { drawSkillField } from './skillFx';
 import { emptyCompilerStats, resolveSignTower } from './towerHelpers';
 import {
@@ -35,6 +38,7 @@ export class PixiRenderer implements RenderContext {
   private textPool: Text[] = [];
   private towerTextures = new Map<string, Texture>();
   private elementTextures = new Map<string, Texture>();
+  private enemyMotion = new Map<number, { x: number; y: number; facing: number; vertical: boolean }>();
   private readonly boardPainter: BoardPainter;
   private hover: { x: number; y: number; defId?: string; skill?: string; snapped?: boolean; pad?: boolean } | null = null;
   private selectedTowerId: number | null = null;
@@ -178,15 +182,22 @@ export class PixiRenderer implements RenderContext {
   elementTexture(id: string): Texture | undefined { return this.elementTextures.get(id); }
 
   /** 从对象池取出一个官方精灵图标。 */
-  sprite(tex: Texture | undefined, x: number, y: number, size: number, alpha = 1, layer: Container = this.fxLayer): void {
+  sprite(
+    tex: Texture | undefined, x: number, y: number, size: number,
+    alpha = 1, layer: Container = this.fxLayer, tint = 0xffffff,
+    flipX = false, rotation = 0,
+  ): void {
     if (!tex) return;
     const s = this.spritePool.pop() ?? new Sprite();
     s.texture = tex;
     s.anchor.set(0.5);
     s.width = size;
     s.height = size;
+    if (flipX) s.scale.x = -Math.abs(s.scale.x);
     s.position.set(x, y);
+    s.rotation = rotation;
     s.alpha = alpha;
+    s.tint = tint;
     layer.addChild(s);
   }
 
@@ -194,7 +205,11 @@ export class PixiRenderer implements RenderContext {
   releaseAll(layer: Container, map?: Map<number, Graphics>): void {
     for (const child of layer.removeChildren()) {
       if (child instanceof Graphics && this.pool.length < 1800) this.pool.push(child);
-      else if (child instanceof Sprite && this.spritePool.length < 240) this.spritePool.push(child);
+      else if (child instanceof Sprite && this.spritePool.length < 240) {
+        child.scale.x = Math.abs(child.scale.x);
+        child.rotation = 0;
+        this.spritePool.push(child);
+      }
       else if (child instanceof Text && this.textPool.length < 240) this.textPool.push(child);
       else child.destroy();
     }
@@ -214,7 +229,14 @@ export class PixiRenderer implements RenderContext {
     this.releaseAll(this.overlayLayer);
 
     for (const t of snap.towers) this.drawTower(t, snap);
-    for (const e of snap.enemies) this.drawEnemy(e);
+    const alive = new Set<number>();
+    for (const e of snap.enemies) {
+      alive.add(e.id);
+      this.drawEnemy(e);
+    }
+    if (this.enemyMotion.size > alive.size) {
+      for (const id of this.enemyMotion.keys()) if (!alive.has(id)) this.enemyMotion.delete(id);
+    }
     if (snap.focusEnemyId !== null) {
       const focus = snap.enemies.find((e) => e.id === snap.focusEnemyId);
       if (focus) drawFocusLock(this, focus);
@@ -290,7 +312,19 @@ export class PixiRenderer implements RenderContext {
 
   /** 敌人：原型外形 + 数值血条/护盾条 + 图标化元素附着 + 状态徽记。 */
   private drawEnemy(e: RuntimeEnemy): void {
-    drawEnemy(this, e, this.enemyViews);
+    const prev = this.enemyMotion.get(e.id);
+    let facing = prev?.facing ?? 1;
+    let vertical = prev?.vertical ?? false;
+    if (prev) {
+      const dx = e.x - prev.x;
+      const dy = e.y - prev.y;
+      if (Math.abs(dx) > 0.05 || Math.abs(dy) > 0.05) {
+        vertical = Math.abs(dy) > Math.abs(dx) * 1.2;
+        if (!vertical && Math.abs(dx) > 0.05) facing = dx > 0 ? 1 : -1;
+      }
+    }
+    this.enemyMotion.set(e.id, { x: e.x, y: e.y, facing, vertical });
+    drawEnemy(this, e, this.enemyViews, facing, vertical);
   }
 
   private drawProjectile(p: GameSnapshot['projectiles'][number]): void {
