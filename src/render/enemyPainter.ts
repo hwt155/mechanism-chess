@@ -8,6 +8,8 @@ import { ELEMENT_COLOR, ELEMENT_GLYPH, ELEMENT_ICON_ID } from './palette';
 export interface EnemyRenderContext extends RenderContext {
   readonly enemyLayer: Container;
   readonly showHp: boolean;
+  /** 战斗特效透明度（0~100），用于光环等临时战斗表现。 */
+  readonly fxAlpha?: number;
   text(str: string, x: number, y: number, opts?: TextOptions): void;
   sprite(
     tex: Texture | undefined, x: number, y: number, size: number,
@@ -104,6 +106,31 @@ export function drawEnemy(
   const g = ctx.acquire();
   const r = enemyVisualRadius(e);
 
+  // 萨满治疗光环：高对比单层绿色柔光正圆 + 沿圆周上升「+」治疗光点，跟随萨满并随剩余时长淡入淡出
+  if (e.healAuraTimer > 0 && e.healDuration > 0 && e.healRadius > 0) {
+    const remain = Math.min(1, e.healAuraTimer / e.healDuration);
+    const fade = Math.min(1, (1 - remain) * 6, remain * 6);
+    const alpha = Math.max(0, fade * ((ctx.fxAlpha ?? 100) / 100));
+    const pulse = 0.5 + 0.5 * Math.sin(ctx.elapsed * 3.2);
+    const rr = e.healRadius;
+    // 深色衬边保证草地背景下的可读性，亮青绿主边提供治疗语义（同半径描边，仍为单层正圆）
+    g.circle(e.x, e.y, rr)
+      .fill({ color: 0x3fd97a, alpha: 0.16 * alpha })
+      .stroke({ width: 5, color: 0x11512f, alpha: 0.8 * alpha });
+    g.circle(e.x, e.y, rr)
+      .stroke({ width: 2.6 + pulse * 0.6, color: 0x5cff9e, alpha: 0.98 * alpha });
+    for (let k = 0; k < 8; k++) {
+      const phase = (ctx.elapsed * 0.65 + k / 8) % 1;
+      const ang = k * (Math.PI / 4) + ctx.elapsed * 0.4;
+      const px = e.x + Math.cos(ang) * rr;
+      const py = e.y + Math.sin(ang) * rr - phase * 18;
+      const pa = Math.sin(phase * Math.PI) * alpha;
+      g.rect(px - 4.2, py - 1.3, 8.4, 2.6).fill({ color: 0x11512f, alpha: 0.8 * pa });
+      g.rect(px - 1.3, py - 4.2, 2.6, 8.4).fill({ color: 0x11512f, alpha: 0.8 * pa });
+      g.rect(px - 3.4, py - 0.9, 6.8, 1.8).fill({ color: 0xf4ffe0, alpha: 0.98 * pa });
+      g.rect(px - 0.9, py - 3.4, 1.8, 6.8).fill({ color: 0xf4ffe0, alpha: 0.98 * pa });
+    }
+  }
   if (e.slowFactor < 0.95) g.circle(e.x, e.y, r + 5).stroke({ width: 1.4, color: 0x6fb3d9, alpha: 0.65 });
   if (e.markTimer > 0) {
     g.circle(e.x, e.y, r + 9).stroke({ width: 1.5, color: 0xff8a65, alpha: 0.8 });

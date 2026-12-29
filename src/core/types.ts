@@ -112,7 +112,13 @@ export interface RuntimeEnemy {
   healTimer: number;
   healRatio: number;
   healInterval: number;
+  healDuration: number;
   healRadius: number;
+  /** 治疗光环剩余时长（秒），渲染层据此绘制跟随萨满的光环。 */
+  healAuraTimer: number;
+  /** 浮字节拍计时（秒）与节拍内累计实际回复生命。 */
+  healFloatTimer: number;
+  healFloatAccum: number;
   regenPerSec: number;
   defAdd: number;
   markTimer: number;

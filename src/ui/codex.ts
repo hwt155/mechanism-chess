@@ -126,7 +126,7 @@ export function codexEnemyCardHtml(
     statRow('漏怪扣完整值', `${e.leakDamage ?? 1}`),
   ];
   if (e.healRatio !== undefined) {
-    rows.push(statRow('天赋', `区域回血（每 ${e.healInterval ?? 15}s 为半径 ${e.healRadius ?? 120}px（3 格）内敌军（含自身）恢复 ${Math.round(e.healRatio * 100)}% 生命）`));
+    rows.push(statRow('天赋', `治疗光环（每 ${e.healInterval ?? 15}s 释放，持续 ${e.healDuration ?? 5}s，为半径 ${e.healRadius ?? 120}px（3 格）内敌军（含自身）回复总计 ${Math.round(e.healRatio * 100)}% 生命）`));
   } else if (talent) {
     rows.push(statRow('天赋', talent.name));
   }

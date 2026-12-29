@@ -16,7 +16,7 @@ function enemy(overrides: Partial<RuntimeEnemy> = {}): RuntimeEnemy {
     control: defaultControlState(),
     allResDown: 0, allResTimer: 0, anemoResStacks: 0, anemoResTimer: 0, fieldDots: [],
     physResistDown: 0, physResistTimer: 0, dotTimer: 0, dotInterval: 0.5,
-    dotDps: 0, dotElement: '', healTimer: 0, healRatio: 0, healInterval: 15, healRadius: 120, regenPerSec: 0,
+    dotDps: 0, dotElement: '', healTimer: 0, healRatio: 0, healInterval: 15, healDuration: 5, healRadius: 120, healAuraTimer: 0, healFloatTimer: 0, healFloatAccum: 0, regenPerSec: 0,
     defAdd: 0, markTimer: 0, markBonus: 0, defDownTimer: 0, defDown: 0,
     coreDamageAdd: 0, shieldMul: 1, talents: [], alive: true, reachedCore: false,
     ...overrides,
@@ -93,6 +93,49 @@ describe('敌人行走/奔跑动画姿态', () => {
     expect(enemyFlipX(enemy({ defId: 'abyssMage' }), 1, false)).toBe(true);
     expect(enemyFlipX(enemy({ defId: 'abyssMage' }), -1, false)).toBe(false);
     expect(enemyFlipX(enemy({ defId: 'miniAbyssMage' }), 1, false)).toBe(true);
+  });
+
+  it('萨满治疗光环激活时绘制半径 120 的单层绿色正圆，并受战斗特效透明度控制', () => {
+    const base = {
+      elapsed: 0.12,
+      catalog: {} as Catalog,
+      showEndHp: false,
+      showHp: false,
+      staticLayer: new Container(),
+      dynamicBoardLayer: new Container(),
+      focusLayer: new Container(),
+      overlayLayer: new Container(),
+      enemyLayer: new Container(),
+      releaseAll: () => {},
+      text: () => {},
+      elementTexture: () => undefined,
+      sprite: () => {},
+    };
+    const draw = (fxAlpha: number, healAuraTimer: number) => {
+      const g = new Graphics();
+      drawEnemy(
+        { ...base, fxAlpha, acquire: () => g },
+        enemy({ defId: 'shaman', healAuraTimer, healDuration: 5, healRadius: 120 }),
+        new Map(), 1, false,
+      );
+      const cmds: Array<{ action: string; data: unknown[] }> = [];
+      for (const ins of g.context.instructions) {
+        if (ins.action !== 'stroke' && ins.action !== 'fill') continue;
+        const d = ins.data as { path?: { instructions: Array<{ action: string; data: unknown[] }> }; style?: { alpha?: number; color?: number } };
+        if (d.path) cmds.push(...d.path.instructions);
+        if (d.style?.alpha === 0) cmds.push({ action: 'zeroAlpha', data: [] });
+        if (d.style?.color === 0x5cff9e) cmds.push({ action: 'brightStroke', data: [] });
+      }
+      return cmds;
+    };
+    const active = draw(100, 2.5);
+    const auraCircle = active.filter((c) => c.action === 'circle' && Math.abs((c.data[2] as number) - 120) < 1e-6);
+    expect(auraCircle.length).toBeGreaterThanOrEqual(1);
+    expect(active.some((c) => c.action === 'brightStroke')).toBe(true);
+    expect(active.filter((c) => c.action === 'rect').length).toBeGreaterThanOrEqual(16);
+    const idle = draw(100, 0);
+    expect(idle.some((c) => c.action === 'circle' && Math.abs((c.data[2] as number) - 120) < 1e-6)).toBe(false);
+    expect(draw(0, 2.5).some((c) => c.action === 'zeroAlpha')).toBe(true);
   });
 
   it('drawEnemy 以矢量步态绘制，站立与移动、左右镜像的指令均不同', () => {

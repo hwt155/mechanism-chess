@@ -123,7 +123,11 @@ export interface EnemyEntry {
   shield: string | null;
   points: number;
   talent?: string;
+  /** 萨满治疗光环触发周期（秒）。 */
   healInterval?: number;
+  /** 萨满治疗光环持续时间（秒）。 */
+  healDuration?: number;
+  /** 单次光环总回复最大生命比例（在持续时间内均摊）。 */
   healRatio?: number;
   /** 萨满区域回血半径（像素）。 */
   healRadius?: number;

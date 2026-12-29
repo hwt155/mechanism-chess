@@ -68,6 +68,17 @@ export function advanceAlongPath(e: RuntimeEnemy, move: number, ctx: CombatConte
   e.reachedCore = e.segT >= pts.length - 1;
 }
 
+/** 判断萨满自身或半径内是否存在存活缺血敌军（含自身），复用平方距离避免开方。 */
+function hasWoundedAlly(e: RuntimeEnemy, enemies: RuntimeEnemy[]): boolean {
+  const radiusSq = e.healRadius * e.healRadius;
+  return enemies.some((ally) => {
+    if (!ally.alive || ally.hp >= ally.maxHp - 1e-6) return false;
+    const dx = ally.x - e.x;
+    const dy = ally.y - e.y;
+    return dx * dx + dy * dy <= radiusSq;
+  });
+}
+
 /** 更新敌人附着、持续伤害、回复、冻结/禁锢状态与路径移动，并清理死亡实体。 */
 export function updateEnemies(dt: number, ctx: CombatContext): void {
   for (const e of ctx.enemies) {
@@ -117,15 +128,46 @@ export function updateEnemies(dt: number, ctx: CombatContext): void {
       }
     }
     if (e.regenPerSec > 0 && e.hp > 0) e.hp = Math.min(e.maxHp, e.hp + e.maxHp * e.regenPerSec * dt);
-    if (e.healRatio > 0 && e.hp > 0) {
-      e.healTimer += dt;
-      if (e.healTimer >= e.healInterval) {
-        e.healTimer = 0;
-        // 萨满：每 healInterval 秒为半径内友军（含自身）恢复 healRatio 比例生命，不溢出
+    if (e.healRatio > 0 && e.healDuration > 0 && e.hp > 0) {
+      // 萨满：出生即就绪，就绪且自身/半径内存在缺血敌军时开启持续 healDuration 秒的治疗光环
+      if (e.healTimer < e.healInterval) e.healTimer += dt;
+      if (e.healTimer >= e.healInterval - 1e-9 && e.healAuraTimer <= 0
+        && hasWoundedAlly(e, ctx.enemies)) {
+        e.healTimer = 0; // 从触发时刻起算 15s CD
+        e.healAuraTimer = e.healDuration;
+        e.healFloatTimer = 0;
+      }
+      if (e.healAuraTimer > 0) {
+        const step = Math.min(dt, e.healAuraTimer);
+        const ratio = e.healRatio * step / e.healDuration;
+        const radiusSq = e.healRadius * e.healRadius;
+        const healedAllies: RuntimeEnemy[] = [];
         for (const ally of ctx.enemies) {
           if (!ally.alive || ally.hp <= 0) continue;
-          if (Math.hypot(ally.x - e.x, ally.y - e.y) > e.healRadius) continue;
-          ally.hp = Math.min(ally.maxHp, ally.hp + ally.maxHp * e.healRatio);
+          const dx = ally.x - e.x;
+          const dy = ally.y - e.y;
+          if (dx * dx + dy * dy > radiusSq) continue;
+          const before = ally.hp;
+          ally.hp = Math.min(ally.maxHp, before + ally.maxHp * ratio);
+          ally.healFloatAccum += ally.hp - before;
+          healedAllies.push(ally);
+        }
+        e.healAuraTimer -= dt;
+        if (e.healAuraTimer <= 1e-9) e.healAuraTimer = 0;
+        e.healFloatTimer += step;
+        // 每秒弹出绿色 +N 浮字（按实际回复累计，封顶不溢出，0 不弹）
+        if (e.healFloatTimer >= 1 - 1e-9 || e.healAuraTimer <= 0) {
+          e.healFloatTimer = 0;
+          for (const ally of healedAllies) {
+            const healed = Math.round(ally.healFloatAccum);
+            if (healed >= 1) {
+              ctx.effects.push({
+                id: ctx.nextId(), kind: 'text', x: ally.x, y: ally.y - ally.radius - 16,
+                radius: 0, ttl: 0.9, maxTtl: 0.9, element: 'recovery', label: `+${healed}`,
+              });
+            }
+            ally.healFloatAccum = 0;
+          }
         }
       }
     }

@@ -58,7 +58,7 @@ describe('图鉴条目与关联灵签', () => {
     }
     expect(codexWeaknessHint(catalog)).toContain('岩盾');
     expect(codexEnemyCardHtml(catalog, catalog.enemies.enemies.find((e) => e.id === 'shaman')!, () => 'preview:shaman'))
-      .toContain('区域回血（每 15s 为半径 120px（3 格）内敌军（含自身）恢复 20% 生命）');
+      .toContain('治疗光环（每 15s 释放，持续 5s，为半径 120px（3 格）内敌军（含自身）回复总计 20% 生命）');
   });
 
   it('灵妙签卡片与传入列表一一对应', () => {

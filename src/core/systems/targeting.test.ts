@@ -18,7 +18,7 @@ function fakeEnemy(id: number, hp: number, progress: number, x = 0, y = 0): Runt
     control: defaultControlState(),
     allResDown: 0, allResTimer: 0, anemoResStacks: 0, anemoResTimer: 0, fieldDots: [],
     physResistDown: 0, physResistTimer: 0, dotTimer: 0, dotInterval: 0.5,
-    dotDps: 0, dotElement: '', healTimer: 0, healRatio: 0, healInterval: 15, healRadius: 120, regenPerSec: 0,
+    dotDps: 0, dotElement: '', healTimer: 0, healRatio: 0, healInterval: 15, healDuration: 5, healRadius: 120, healAuraTimer: 0, healFloatTimer: 0, healFloatAccum: 0, regenPerSec: 0,
     defAdd: 0, markTimer: 0, markBonus: 0, defDownTimer: 0, defDown: 0,
     coreDamageAdd: 0, shieldMul: 1, talents: [], alive: true, reachedCore: false,
   };
@@ -57,6 +57,9 @@ describe('对局集火与战斗帧索敌', () => {
     const g = new GameCore(catalog, Math.random, store());
     g.startStage(1);
     g.startRound();
+    // 清掉本轮自动刷怪，避免萨满治疗光环干扰固定血量断言
+    g.clearPendingSpawns();
+    g.enemies = [];
     const pad = g.getPads()[0];
     const tower = g.buildTower('thunder', pad.x, pad.y)!;
     g.debugSpawn('hillichurl', 2);
