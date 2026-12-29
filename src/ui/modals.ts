@@ -196,12 +196,16 @@ export class ModalController {
     });
   }
 
-  /** 切换设置选项卡：同步高亮滑块位置与内容面板方向过渡（direction=0 为初始无动画定位）。 */
-  private activateSettingsTab(target: string, direction: number): void {
+  /** 切换水平选项卡：同步高亮滑块位置与内容面板方向过渡（direction=0 为初始无动画定位）。 */
+  private activateTabs(
+    tabAttr: 'data-settings-tab' | 'data-codex-tab',
+    paneAttr: 'data-settings-pane' | 'data-codex-pane',
+    target: string, direction: number,
+  ): void {
     const modal = $('modal');
-    const tabs = Array.from(modal.querySelectorAll<HTMLButtonElement>('[data-settings-tab]'));
+    const tabs = Array.from(modal.querySelectorAll<HTMLButtonElement>(`[${tabAttr}]`));
     const indicator = modal.querySelector<HTMLElement>('.settings-tab-indicator');
-    const activeTab = tabs.find((btn) => btn.dataset.settingsTab === target);
+    const activeTab = tabs.find((btn) => btn.getAttribute(tabAttr) === target);
     tabs.forEach((btn) => {
       const active = btn === activeTab;
       btn.classList.toggle('active', active);
@@ -216,8 +220,8 @@ export class ModalController {
         indicator.classList.remove('no-transition');
       }
     }
-    modal.querySelectorAll<HTMLElement>('[data-settings-pane]').forEach((pane) => {
-      const show = pane.dataset.settingsPane === target;
+    modal.querySelectorAll<HTMLElement>(`[${paneAttr}]`).forEach((pane) => {
+      const show = pane.getAttribute(paneAttr) === target;
       pane.classList.toggle('hidden', !show);
       pane.classList.remove('slide-from-left', 'slide-from-right');
       if (show && direction !== 0) {
@@ -418,28 +422,79 @@ export class ModalController {
     });
   }
 
-  /** 102 枚灵妙签图鉴，调试模式下可直接选取签验证效果。 */
-  openCodex(fromPause: boolean): void {
+  /** 图鉴弹窗：机关 / 敌人 / 灵妙签三选项卡，机关角落可直达关联灵签列表。 */
+  openCodex(fromPause: boolean, tab: CodexTab = 'tower', linkTowerId: string | null = null): void {
     this.modal = 'codex';
     this.codexFromPause = fromPause;
-    const signs = this.game.catalog.signs.signs;
-    $('modal').innerHTML = `<div class="modal-box">
+    this.codexTab = tab;
+    const catalog = this.game.catalog;
+    const signsByTower = codexSignsByTower(catalog);
+    const linkedTower = linkTowerId ? catalog.towers.towers.find((t) => t.id === linkTowerId) : undefined;
+    const linkedSigns = linkedTower ? (signsByTower.get(linkedTower.id) ?? []) : catalog.signs.signs;
+    const tabs: Array<{ id: CodexTab; label: string }> = [
+      { id: 'tower', label: `${TAB_ICON.tower}机关` },
+      { id: 'enemy', label: `${TAB_ICON.enemy}敌人` },
+      { id: 'sign', label: `${TAB_ICON.sign}灵妙签` },
+    ];
+    const tabOrder = tabs.map((t) => t.id);
+    $('modal').innerHTML = `<div class="modal-box codex-box">
       <div class="modal-head">
         <div>
-          <h2>灵妙签图鉴（${signs.length} 枚）</h2>
-          <div class="sub">勇 ${signs.filter((s) => s.type === 'yong').length} · 妙 ${signs.filter((s) => s.type === 'miao').length} · 诡 ${signs.filter((s) => s.type === 'gui').length} · 灵 ${signs.filter((s) => s.type === 'ling').length}</div>
+          <h2>机关棋谭图鉴</h2>
+          <div class="sub">机关 ${catalog.towers.towers.length} · 敌人 ${catalog.enemies.enemies.length} · 灵妙签 ${catalog.signs.signs.length}</div>
         </div>
         ${CLOSE_ICON}
       </div>
-      <div class="modal-scroll">
-        <div class="codex-grid">${codexItemsHtml(this.game, this.host.debugOpen)}</div>
+      <div class="settings-tabs" role="tablist">
+        <span class="settings-tab-indicator" aria-hidden="true"></span>
+        ${tabs.map((t) => `<button type="button" class="settings-tab" data-codex-tab="${t.id}" role="tab" aria-selected="false" aria-controls="codex-pane-${t.id}">${t.label}</button>`).join('')}
+      </div>
+      <div class="modal-scroll codex-scroll">
+        <div class="settings-pane" data-codex-pane="tower" id="codex-pane-tower" role="tabpanel">
+          <div class="codex-grid codex-grid-tower">${codexTowerCardsHtml(catalog, signsByTower)}</div>
+        </div>
+        <div class="settings-pane hidden" data-codex-pane="enemy" id="codex-pane-enemy" role="tabpanel">
+          <div class="codex-grid">${codexEnemyCardsHtml(catalog, (id) => this.renderer.enemyPreviewDataUrl(id))}</div>
+        </div>
+        <div class="settings-pane hidden" data-codex-pane="sign" id="codex-pane-sign" role="tabpanel">
+          ${linkedTower ? `<div class="codex-filter-bar"><span>「${linkedTower.name}」关联灵妙签（${linkedSigns.length} 枚）</span><button type="button" class="btn mini" id="codex-clear-filter">返回全部灵妙签</button></div>` : ''}
+          <div class="codex-grid codex-grid-sign">${codexSignCardsHtml(catalog, linkedSigns, this.host.debugOpen)}</div>
+        </div>
       </div>
     </div>`;
     $('modal').classList.remove('hidden');
+    this.activateTabs('data-codex-tab', 'data-codex-pane', tab, 0);
     $('modal-close').addEventListener('click', () => {
-      if (fromPause) this.openPauseModal(false);
+      if (fromPause) this.openPauseModal();
       else this.closeModal();
     });
+    const buttons = Array.from($('modal').querySelectorAll<HTMLButtonElement>('[data-codex-tab]'));
+    buttons.forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const target = btn.dataset.codexTab as CodexTab;
+        if (!target || btn.classList.contains('active')) return;
+        const from = tabOrder.indexOf(this.codexTab);
+        const to = tabOrder.indexOf(target);
+        this.codexTab = target;
+        this.activateTabs('data-codex-tab', 'data-codex-pane', target, to > from ? 1 : -1);
+        this.host.audio.play('ui.tab');
+      });
+    });
+    $('modal').querySelectorAll<HTMLButtonElement>('[data-codex-tower]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        this.openCodex(fromPause, 'sign', btn.dataset.codexTower ?? null);
+        this.host.audio.play('ui.tab');
+      });
+    });
+    $('codex-clear-filter')?.addEventListener('click', () => {
+      this.openCodex(fromPause, 'sign', null);
+      this.host.audio.play('ui.tab');
+    });
+    this.bindCodexGrantButtons();
+  }
+
+  /** 绑定图鉴灵签木牌的调试「选取」按钮。 */
+  private bindCodexGrantButtons(): void {
     $('modal').querySelectorAll<HTMLButtonElement>('[data-grant]').forEach((btn) => {
       btn.addEventListener('click', () => {
         if (this.game.debugGrantSign(btn.dataset.grant!)) {

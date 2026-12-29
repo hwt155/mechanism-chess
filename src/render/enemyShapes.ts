@@ -1,4 +1,5 @@
 import { Graphics } from 'pixi.js';
+import type { EnemyEntry } from '../data/schema';
 import type { RuntimeEnemy } from '../core/types';
 import { ELEMENT_COLOR } from './palette';
 
@@ -549,4 +550,23 @@ export function drawEnemyBody(
       g.circle(x - r * 0.3, y - r * 0.32, r * 0.32).fill({ color: 0xffffff, alpha: 0.25 });
     }
   }
+}
+
+/** 图鉴预览：以目录敌人为原型构造站立帧，复用棋盘完全一致的矢量绘制。 */
+export function drawEnemyPreview(g: Graphics, def: EnemyEntry, radius = 36, frame = 0): void {
+  const preview: RuntimeEnemy = {
+    id: 0, defId: def.id, name: def.name, hp: def.hp, maxHp: def.hp,
+    speed: def.speed, radius: def.radius, shield: null,
+    points: def.points, signExp: def.signExp ?? 10, boss: !!def.boss,
+    bossTier: def.bossTier ?? null, elite: false, visualOf: def.visualOf,
+    pathIndex: 0, segT: 0, progress: 0, x: 60, y: 60,
+    auras: new Map(), frozenTimer: 0, bindTimer: 0, slowFactor: 1, slowTimer: 0,
+    allResDown: 0, allResTimer: 0, anemoResStacks: 0, anemoResTimer: 0,
+    fieldDots: [], physResistDown: 0, physResistTimer: 0,
+    dotTimer: 0, dotInterval: 0.5, dotDps: 0, dotElement: '',
+    healTimer: 0, healRatio: 0, regenPerSec: 0,
+    defAdd: 0, markTimer: 0, markBonus: 0, defDownTimer: 0, defDown: 0,
+    coreDamageAdd: 0, shieldMul: 1, talents: [], alive: true, reachedCore: false,
+  };
+  drawEnemyBody(g, preview, frame, false, radius);
 }

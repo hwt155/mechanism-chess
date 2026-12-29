@@ -145,9 +145,3 @@ export function resultModalHtml(game: GameCore): string {
     </div></div>
   </div>`;
 }
-
-/** 灵妙签图鉴条目 HTML（木牌卡片 + 透明图标 + 品级配色）。 */
-export function codexItemsHtml(game: GameCore, debugOpen: boolean): string {
-  return game.catalog.signs.signs.map((s) =>
-    signCardHtml(s, game.catalog, { mode: 'codex', debugGrant: debugOpen })).join('');
-}

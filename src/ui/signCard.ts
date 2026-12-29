@@ -24,7 +24,7 @@ export interface SignCardOptions {
 }
 
 /** 主图来源：优先对应机关透明棋子，其次元素透明图标，最后灵签徽记。 */
-function resolveMainIcon(sign: SignEntry, target: SignTargetInfo): string {
+export function signMainIcon(sign: SignEntry, target: SignTargetInfo): string {
   const towerId = target.towerIds[0];
   if (towerId) return towerIcon(towerId);
   const element = TARGET_ELEMENT[sign.target];

@@ -40,6 +40,7 @@ export class PixiRenderer implements RenderContext {
   private textPool: Text[] = [];
   private towerTextures = new Map<string, Texture>();
   private elementTextures = new Map<string, Texture>();
+  private enemyPreviewCache = new Map<string, string>();
   private enemyMotion = new Map<number, { x: number; y: number; facing: number; vertical: boolean }>();
   private readonly boardPainter: BoardPainter;
   private hover: { x: number; y: number; defId?: string; skill?: string; snapped?: boolean; pad?: boolean } | null = null;
@@ -90,6 +91,26 @@ export class PixiRenderer implements RenderContext {
     this.app.stage.addChild(this.board);
     window.addEventListener('resize', this.fit);
     this.fit();
+  }
+
+  /** 生成敌人矢量形象预览图（图鉴复用，与棋盘造型完全一致，首次生成后缓存）。 */
+  enemyPreviewDataUrl(defId: string): string {
+    const cached = this.enemyPreviewCache.get(defId);
+    if (cached) return cached;
+    const def = this.catalog.enemies.enemies.find((d) => d.id === defId);
+    if (!def) return '';
+    const g = new Graphics();
+    drawEnemyPreview(g, def);
+    const canvas = this.app.renderer.extract.canvas({
+      target: g,
+      frame: new Rectangle(0, 0, 120, 120),
+      resolution: 2,
+      antialias: true,
+    });
+    const url = (canvas as unknown as HTMLCanvasElement).toDataURL('image/png');
+    g.destroy();
+    this.enemyPreviewCache.set(defId, url);
+    return url;
   }
 
   getBackend(): string { return this.backend; }

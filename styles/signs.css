@@ -129,16 +129,16 @@
   box-shadow: 0 8px 0 var(--wood-2), 0 0 16px rgba(232,163,61,.55), var(--q-glow);
 }
 .codex-item.sign-card {
-  display: flex; gap: 11px; padding: 10px; align-items: flex-start;
+  display: flex; gap: 11px; height: 100%; min-height: 0; padding: 10px; align-items: stretch;
   border: 2px solid var(--q-border); border-left-width: 5px; border-radius: 14px;
   background: var(--q-bg); box-shadow: var(--q-glow); font-size: 13px; line-height: 1.5;
 }
-.codex-body { flex: 1; min-width: 0; }
-.codex-head { display: flex; justify-content: space-between; gap: 6px; flex-wrap: wrap; }
+.codex-body { flex: 1; min-width: 0; min-height: 0; display: flex; flex-direction: column; }
+.codex-head { display: flex; justify-content: space-between; gap: 6px; flex-wrap: wrap; flex-shrink: 0; }
 .codex-head b { font-size: 14px; color: var(--wood-dark); }
 .codex-meta { font-size: 11px; font-weight: 900; color: var(--q-meta-fg); }
-.codex-target { color: #3d7a26; font-size: 12px; margin: 3px 0; font-weight: 800; }
-.codex-effect { font-size: 12px; color: var(--text); }
+.codex-target { color: #3d7a26; font-size: 12px; margin: 3px 0; font-weight: 800; flex-shrink: 0; }
+.codex-effect { font-size: 12px; color: var(--text); flex: 1; min-height: 0; }
 .picked-signs {
   display: flex; flex-wrap: wrap; gap: 6px; padding: 8px;
   background: #fff5df; border: 2px solid #f0d7ac; border-radius: 10px;
