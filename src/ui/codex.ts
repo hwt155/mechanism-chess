@@ -125,9 +125,10 @@ export function codexEnemyCardHtml(
     statRow('击杀灵签经验', `+${e.signExp ?? 10}`),
     statRow('漏怪扣完整值', `${e.leakDamage ?? 1}`),
   ];
-  if (talent) {
-    const ratio = e.healRatio !== undefined ? `（每 ${e.healInterval ?? 0}s 回复 ${Math.round(e.healRatio * 100)}%）` : '';
-    rows.push(statRow('天赋', `${talent.name}${ratio}`));
+  if (e.healRatio !== undefined) {
+    rows.push(statRow('天赋', `区域回血（每 ${e.healInterval ?? 15}s 为半径 ${e.healRadius ?? 120}px（3 格）内敌军（含自身）恢复 ${Math.round(e.healRatio * 100)}% 生命）`));
+  } else if (talent) {
+    rows.push(statRow('天赋', talent.name));
   }
   if (e.visualOf) rows.push(statRow('形象沿用', nameById.get(e.visualOf) ?? e.visualOf));
   if (stages.length > 0) rows.push(statRow('关卡 BOSS', stages.map((s) => `第${s.stage}局`).join(' / ')));

@@ -538,11 +538,29 @@ function drawSpark(g: Graphics, fx: RuntimeEffect, alpha: number, elapsed: numbe
   g.circle(fx.x, fx.y, r * 0.42).fill({ color: 0xc7ad84, alpha: alpha * 0.5 });
 }
 
+/** 阵枢恢复：绿色扩散光环与上升光点（单层描边，避免同心靶心圆环）。 */
+function drawCoreRestore(g: Graphics, fx: RuntimeEffect, alpha: number, elapsed: number): void {
+  const progress = 1 - alpha;
+  const r = fx.radius * (0.55 + progress * 0.75);
+  g.circle(fx.x, fx.y, r).fill({ color: 0x79cc4b, alpha: alpha * 0.14 });
+  g.circle(fx.x, fx.y, r).stroke({ width: 3.2, color: 0x9dff7a, alpha: alpha * 0.85 });
+  for (let k = 0; k < 4; k++) {
+    const a = elapsed * 1.4 + k * Math.PI / 2 + fx.id;
+    const lift = progress * (18 + (k % 2) * 6);
+    g.circle(
+      fx.x + Math.cos(a) * r * 0.62,
+      fx.y + Math.sin(a) * r * 0.62 - lift,
+      3.2 - progress * 1.2,
+    ).fill({ color: k % 2 ? 0xeaffd0 : 0x8affb0, alpha: alpha * 0.9 });
+  }
+}
+
 /** 战斗反馈特效：定向枪口、水流喷射、电弧、各元素命中、绳缚、光幕、爆炸与场地增益。 */
 export function drawEffect(
   g: Graphics, fx: RuntimeEffect, col: number, alpha: number, elapsed: number,
 ): void {
   switch (fx.kind) {
+    case 'coreRestore': drawCoreRestore(g, fx, alpha, elapsed); return;
     case 'flame': drawFlame(g, fx, alpha, elapsed); return;
     case 'arc': drawElectricArc(g, fx, alpha, elapsed); return;
     case 'frost': drawFrost(g, fx, alpha, elapsed); return;

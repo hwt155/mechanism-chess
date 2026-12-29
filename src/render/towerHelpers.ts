@@ -18,7 +18,7 @@ export function emptyCompilerStats(): AggregateStats {
   return {
     revision: 0, global: {
       atkLevel: 0, masteryLevel: 0, attackSpeedMul: 1, rangeAdd: 0, atkMul: 1,
-      killPointsMul: 1, roundEndPoints: 0, startPointsAdd: 0, coreHpAdd: 0,
+      killPointsMul: 1, roundEndPoints: 0, startPointsAdd: 0, coreHpAdd: 0, coreRestore: 0,
       coreDamageReduce: 0, signCountAdd: 0, freeRerollsAdd: 0, rerollCostMul: 1,
       qualityBonus: 0, guiAll: false, guiCostHalf: false, enemyHpMul: 1,
       enemyDefAdd: 0, leakDamageAdd: 0, collectBonus: 0, amplifyBonus: 0,

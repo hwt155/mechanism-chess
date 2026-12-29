@@ -1,6 +1,6 @@
 import type { SignEntry } from '../data/schema';
 import type { Registry } from './registry';
-import type { GameEvent, GamePhase, GameStats, RuntimeEnemy, RuntimeTower } from './types';
+import type { AggregateStats, GameEvent, GamePhase, GameStats, RuntimeEnemy, RuntimeTower } from './types';
 import type { SpawnRequest } from './systems/spawn';
 
 /** 调试操作所需的最小对局状态契约；由 GameCore 实现。 */
@@ -16,9 +16,11 @@ export interface DebugHost {
   towers: RuntimeTower[];
   enemies: RuntimeEnemy[];
   stats: GameStats;
+  compilerStats: AggregateStats;
   debugUnlocked: boolean;
   recompile(): void;
   refreshCoreHp(): void;
+  restoreCoreHp(amount: number): number;
   spawnEnemy(spawn: SpawnRequest): void;
   killEnemy(enemy: RuntimeEnemy): void;
   clearPendingSpawns(): void;
@@ -56,12 +58,14 @@ export class DebugActions {
   grantSign(signId: string): SignEntry | null {
     const sign = this.host.registry.signById.get(signId);
     if (!sign) return null;
+    const beforeRestore = this.host.compilerStats.global.coreRestore;
     this.host.selectedSigns.push(sign);
     if (sign.type === 'yong') this.host.stats.yongPicked++;
     if (sign.quality === '橙') this.host.stats.premiumPicked++;
     this.host.recompile();
     this.host.refreshCoreHp();
     this.host.coreHp = Math.min(this.host.maxCoreHp, Math.max(this.host.coreHp, 1));
+    this.host.restoreCoreHp(this.host.compilerStats.global.coreRestore - beforeRestore);
     this.host.emit({ type: 'message', text: `调试：获得 ${sign.name}` });
     return sign;
   }

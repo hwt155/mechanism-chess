@@ -88,6 +88,7 @@ export function buildRuntimeEnemy(spawn: SpawnRequest, ctx: SpawnContext): Runti
     allResDown: 0, allResTimer: 0, anemoResStacks: 0, anemoResTimer: 0, fieldDots: [],
     physResistDown: 0, physResistTimer: 0, dotTimer: 0, dotInterval: 0.5,
     dotDps: 0, dotElement: '', healTimer: 0, healRatio: def.talent === 'healAura' ? (def.healRatio ?? 0.2) : 0,
+    healInterval: def.healInterval ?? 15, healRadius: def.healRadius ?? 120,
     regenPerSec: mod.regenPerSec, defAdd: mod.defAdd + stats.enemyDefAdd,
     markTimer: 0, markBonus: 0, defDownTimer: 0, defDown: 0,
     coreDamageAdd: mod.coreDamageAdd + (spawn.leakDamage ?? 0) + stats.leakDamageAdd, shieldMul: mod.shieldMul,

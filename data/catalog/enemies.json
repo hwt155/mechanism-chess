@@ -11,7 +11,7 @@
   "enemies": [
     { "id": "hillichurl", "name": "丘丘人", "hp": 150, "speed": 42, "radius": 11, "shield": null, "points": 25, "signExp": 10, "tags": ["small", "basic"] },
     { "id": "archer", "name": "丘丘弓手", "hp": 130, "speed": 46, "radius": 10, "shield": null, "points": 25, "signExp": 10, "tags": ["small", "basic"] },
-    { "id": "shaman", "name": "丘丘萨满", "hp": 170, "speed": 58, "radius": 11, "shield": null, "points": 40, "signExp": 15, "talent": "healAura", "healInterval": 15, "healRatio": 0.20, "tags": ["small", "support"] },
+    { "id": "shaman", "name": "丘丘萨满", "hp": 170, "speed": 58, "radius": 11, "shield": null, "points": 40, "signExp": 15, "talent": "healAura", "healInterval": 15, "healRatio": 0.20, "healRadius": 120, "tags": ["small", "support"] },
     { "id": "brute", "name": "丘丘暴徒", "hp": 380, "speed": 36, "radius": 15, "shield": "random", "points": 80, "signExp": 30, "tags": ["medium", "shielded", "elite"] },
     { "id": "abyssMage", "name": "深渊法师", "hp": 360, "speed": 34, "radius": 13, "shield": "random", "points": 90, "signExp": 30, "talent": "elementAura", "tags": ["medium", "shielded", "aura", "elite"] },
     { "id": "ruinGuard", "name": "遗迹守卫", "hp": 850, "speed": 28, "radius": 18, "shield": "geo", "points": 150, "signExp": 50, "tags": ["large", "mechanism", "bossCandidate", "elite"] },

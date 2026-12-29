@@ -10,7 +10,7 @@ function emptyStats(): AggregateStats {
     revision: 1,
     global: {
       atkLevel: 0, masteryLevel: 0, attackSpeedMul: 1, rangeAdd: 0, atkMul: 1,
-      killPointsMul: 1, roundEndPoints: 0, startPointsAdd: 0, coreHpAdd: 0,
+      killPointsMul: 1, roundEndPoints: 0, startPointsAdd: 0, coreHpAdd: 0, coreRestore: 0,
       coreDamageReduce: 0, signCountAdd: 0, freeRerollsAdd: 0, rerollCostMul: 1,
       qualityBonus: 0, guiAll: false, guiCostHalf: false, enemyHpMul: 1,
       enemyDefAdd: 0, leakDamageAdd: 0, collectBonus: 0, amplifyBonus: 0,
@@ -29,7 +29,7 @@ function enemy(aura?: string, shield?: string): RuntimeEnemy {
     control: defaultControlState(),
     allResDown: 0, allResTimer: 0, anemoResStacks: 0, anemoResTimer: 0, fieldDots: [],
     physResistDown: 0, physResistTimer: 0, dotTimer: 0, dotInterval: 0.5, dotDps: 0,
-    dotElement: '', healTimer: 0, healRatio: 0, regenPerSec: 0, defAdd: 0,
+    dotElement: '', healTimer: 0, healRatio: 0, healInterval: 15, healRadius: 120, regenPerSec: 0, defAdd: 0,
     markTimer: 0, markBonus: 0, defDownTimer: 0, defDown: 0,
     coreDamageAdd: 0, shieldMul: 1, talents: [], alive: true, reachedCore: false,
   };

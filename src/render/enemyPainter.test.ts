@@ -16,7 +16,7 @@ function enemy(overrides: Partial<RuntimeEnemy> = {}): RuntimeEnemy {
     control: defaultControlState(),
     allResDown: 0, allResTimer: 0, anemoResStacks: 0, anemoResTimer: 0, fieldDots: [],
     physResistDown: 0, physResistTimer: 0, dotTimer: 0, dotInterval: 0.5,
-    dotDps: 0, dotElement: '', healTimer: 0, healRatio: 0, regenPerSec: 0,
+    dotDps: 0, dotElement: '', healTimer: 0, healRatio: 0, healInterval: 15, healRadius: 120, regenPerSec: 0,
     defAdd: 0, markTimer: 0, markBonus: 0, defDownTimer: 0, defDown: 0,
     coreDamageAdd: 0, shieldMul: 1, talents: [], alive: true, reachedCore: false,
     ...overrides,

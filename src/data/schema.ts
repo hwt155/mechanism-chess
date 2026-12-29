@@ -125,6 +125,8 @@ export interface EnemyEntry {
   talent?: string;
   healInterval?: number;
   healRatio?: number;
+  /** 萨满区域回血半径（像素）。 */
+  healRadius?: number;
   boss?: boolean;
   /** 首领档位：mini 为每 5 波小首领，major 为每 10 波大首领。 */
   bossTier?: 'mini' | 'major';

@@ -107,6 +107,8 @@ export interface RuntimeEnemy {
   dotElement: string;
   healTimer: number;
   healRatio: number;
+  healInterval: number;
+  healRadius: number;
   regenPerSec: number;
   defAdd: number;
   markTimer: number;
@@ -174,7 +176,8 @@ export interface RuntimeEffect {
     // 机关专属攻击表现（无靶心圆环）：火焰灼烧 / 电弧 / 冰雾 / 水波纹 / 绿色风 /
     // 绳索 / 光幕墙 / 炸弹爆炸 / 玄名向上增益箭头 / 善利货币回吸 / 物理火星 / 水流喷射 / 符印
     | 'flame' | 'arc' | 'frost' | 'ripple' | 'gust' | 'rope' | 'barrier'
-    | 'bomb' | 'fieldBuff' | 'collect' | 'spark' | 'jet' | 'rune';
+    | 'bomb' | 'fieldBuff' | 'collect' | 'spark' | 'jet' | 'rune'
+    | 'coreRestore';
   x: number;
   y: number;
   /** 连线类特效终点坐标（beam / link）。 */
@@ -325,6 +328,7 @@ export interface AggregateStats {
     roundEndPoints: number;
     startPointsAdd: number;
     coreHpAdd: number;
+    coreRestore: number;
     coreDamageReduce: number;
     signCountAdd: number;
     freeRerollsAdd: number;

@@ -48,7 +48,7 @@ export function signToModifiers(
   switch (id) {
     case 'miao_1': return [m(id, 'stat', 'atkLevel', 2)];
     case 'miao_2': return [m(id, 'stat', 'masteryLevel', 2)];
-    case 'miao_3': return [m(id, 'core', 'coreHpAdd', 5)];
+    case 'miao_3': return [m(id, 'core', 'coreRestore', 5)];
     case 'miao_4': return [m(id, 'trigger', 'replaceSign', 400)];
     case 'miao_5': return [m(id, 'economy', 'startPointsAdd', 2000), m(id, 'trigger', 'disableNextRoundPoints', 1)];
     case 'miao_6': return [m(id, 'economy', 'roundEndPoints', 500)];
@@ -150,8 +150,8 @@ export function signToModifiers(
   if (e.includes('奇术点') && flatVal > 0) {
     out.push(m(id, 'economy', 'roundEndPoints', flatVal));
   }
-  if (e.includes('完整值') && flatVal > 0) {
-    out.push(m(id, 'core', 'coreHpAdd', flatVal));
+  if (e.includes('阵枢恢复') && flatVal > 0) {
+    out.push(m(id, 'core', 'coreRestore', flatVal));
   }
   if (e.includes('额外攻击1个目标') || e.includes('额外攻击1目标')) {
     out.push(m(id, 'behavior', 'behavior:extraTarget', 1, target ? 'tower' : 'all', target,

@@ -141,7 +141,7 @@ describe('首领随机属性强化算法', () => {
 });
 
 describe('无限模式首领战斗结算', () => {
-  it('首领按独立天赋、护盾比例与漏怪伤害生成，击杀回复完整值且不溢出', () => {
+  it('首领按独立天赋、护盾比例与漏怪伤害生成，击杀触发阵枢恢复且不溢出', () => {
     const g = newGame(FULL_RULES);
     g.wave = 10;
     g.startRound();
@@ -157,7 +157,8 @@ describe('无限模式首领战斗结算', () => {
     g.coreHp = 15;
     g.onKill(e);
     expect(g.coreHp).toBe(17);
-    expect(g.effects.some((f) => f.kind === 'text' && f.label === '阵枢 +2')).toBe(true);
+    expect(g.effects.some((f) => f.kind === 'text' && f.label === '阵枢恢复 +2')).toBe(true);
+    expect(g.effects.some((f) => f.kind === 'coreRestore' && f.element === 'recovery')).toBe(true);
     g.coreHp = g.maxCoreHp;
     g.spawnEnemy(boss);
     g.onKill(g.enemies[1]);

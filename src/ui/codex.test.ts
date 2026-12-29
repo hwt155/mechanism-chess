@@ -4,7 +4,7 @@ import { catalog } from '../data/catalog';
 import { resolveSignTarget } from '../core/systems/labels';
 import { drawEnemyPreview } from '../render/enemyShapes';
 import {
-  codexEnemyCardsHtml, codexSignCardsHtml, codexSignsByTower,
+  codexEnemyCardHtml, codexEnemyCardsHtml, codexSignCardsHtml, codexSignsByTower,
   codexTowerCardsHtml, codexWeaknessHint,
 } from './codex';
 
@@ -57,6 +57,8 @@ describe('图鉴条目与关联灵签', () => {
       expect(html).toContain(`<span>生命</span><b>${enemy.hp}</b>`);
     }
     expect(codexWeaknessHint(catalog)).toContain('岩盾');
+    expect(codexEnemyCardHtml(catalog, catalog.enemies.enemies.find((e) => e.id === 'shaman')!, () => 'preview:shaman'))
+      .toContain('区域回血（每 15s 为半径 120px（3 格）内敌军（含自身）恢复 20% 生命）');
   });
 
   it('灵妙签卡片与传入列表一一对应', () => {

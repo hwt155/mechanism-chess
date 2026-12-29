@@ -36,6 +36,7 @@ export interface SignFlowState {
   removeTower(id: number): boolean;
   recompile(): void;
   refreshCoreHp(): void;
+  restoreCoreHp(amount: number): number;
   emit(e: GameEvent): void;
 }
 
@@ -112,9 +113,11 @@ export class SignFlow {
       c.stats.guiPicked++;
       this.applyGuiAction(choice.gui);
     }
+    const beforeRestore = c.compilerStats.global.coreRestore;
     c.emit({ type: 'sign', text: displaySignName(choice.sign, c.catalog), value: cost });
     c.recompile();
     c.refreshCoreHp();
+    c.restoreCoreHp(c.compilerStats.global.coreRestore - beforeRestore);
     this.finishPick();
     return true;
   }

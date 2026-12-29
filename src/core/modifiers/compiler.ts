@@ -27,8 +27,9 @@ function emptyStats(): AggregateStats {
       killPointsMul: 1,
       roundEndPoints: 0,
       startPointsAdd: 0,
-      coreHpAdd: 0,
-      coreDamageReduce: 0,
+    coreHpAdd: 0,
+    coreRestore: 0,
+    coreDamageReduce: 0,
       signCountAdd: 0,
       freeRerollsAdd: 0,
       rerollCostMul: 1,
@@ -206,6 +207,7 @@ function applyModifier(stats: AggregateStats, m: Modifier, ctx: CompileContext):
   }
   if (m.kind === 'core') {
     if (m.stat === 'coreHpAdd') g.coreHpAdd += v;
+    else if (m.stat === 'coreRestore') g.coreRestore += v;
     else if (m.stat === 'coreDamageReduce') g.coreDamageReduce += v;
     return;
   }

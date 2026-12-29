@@ -20,7 +20,7 @@
 
     { "id": "miao_1", "no": 1, "type": "miao", "name": "妙签·加力机关", "quality": "白", "cost": 300, "unlockLv": 4, "target": "all", "effect": "本轮所有机关攻击等级+2", "repeatable": true },
     { "id": "miao_2", "no": 2, "type": "miao", "name": "妙签·高能机关", "quality": "白", "cost": 300, "unlockLv": 4, "target": "all", "effect": "本轮所有机关精通等级+2", "repeatable": true },
-    { "id": "miao_3", "no": 3, "type": "miao", "name": "妙签·修缮机关", "quality": "白", "cost": 200, "unlockLv": 1, "target": "core", "effect": "阵枢恢复5点完整值", "repeatable": true },
+    { "id": "miao_3", "no": 3, "type": "miao", "name": "妙签·修缮机关", "quality": "白", "cost": 200, "unlockLv": 1, "target": "core", "effect": "阵枢恢复5点完整值（不超过上限）", "repeatable": true },
     { "id": "miao_4", "no": 4, "type": "miao", "name": "妙签·置换", "quality": "白", "cost": 0, "unlockLv": 8, "target": "sign", "effect": "随机移除1枚已选平运/祥瑞灵签，获得400奇术点", "repeatable": true },
     { "id": "miao_5", "no": 5, "type": "miao", "name": "妙签·预支", "quality": "白", "cost": 0, "unlockLv": 8, "target": "economy", "effect": "立即获得2000奇术点，下一轮击败敌人无法获得奇术点", "repeatable": true },
     { "id": "miao_6", "no": 6, "type": "miao", "name": "妙签·匠力", "quality": "白", "cost": 500, "unlockLv": 1, "target": "economy", "effect": "从本轮起每轮结束获得500奇术点", "repeatable": true },

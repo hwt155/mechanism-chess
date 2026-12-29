@@ -197,6 +197,28 @@ export class GameCore implements TowerState, SignFlowState, DebugHost {
     this.maxCoreHp = this.prog.coreHp + this.compiler.stats.global.coreHpAdd;
   }
 
+  /** 阵枢恢复：一次性回复完整值（不溢出），在阵枢处播放绿色光环与「阵枢恢复 +N」浮字。 */
+  restoreCoreHp(amount: number): number {
+    const heal = Math.round(amount);
+    if (heal <= 0 || this.coreHp >= this.maxCoreHp) return 0;
+    const healed = Math.min(heal, this.maxCoreHp - this.coreHp);
+    this.coreHp = Math.round(this.coreHp + healed);
+    const paths = resolveStagePaths(this.registry, this.stage, this.endless);
+    const [ec, er] = paths[0]?.[paths[0].length - 1] ?? [19, 5];
+    const cell = this.catalog.maps.meta.grid?.cellPx ?? 40;
+    const cx = ec * cell + cell / 2;
+    const cy = er * cell + cell / 2;
+    this.effects.push({
+      id: this.nextId(), kind: 'coreRestore', x: cx, y: cy, radius: 36,
+      ttl: 1.0, maxTtl: 1.0, element: 'recovery',
+    });
+    this.effects.push({
+      id: this.nextId(), kind: 'text', x: cx, y: cy - 36, radius: 0,
+      ttl: 1.0, maxTtl: 1.0, element: 'recovery', label: `阵枢恢复 +${healed}`,
+    });
+    return healed;
+  }
+
   /** 设置选签后自动开波等待时间，限制在 3~30 秒。 */
   setAutoStartDelay(seconds: number): void {
     const n = Math.round(seconds);
@@ -439,14 +461,7 @@ export class GameCore implements TowerState, SignFlowState, DebugHost {
     this.emit({ type: 'kill', x: e.x, y: e.y, value: e.points, bossTier: e.bossTier ?? undefined, elite: e.boss });
     if (this.endless && e.bossTier) {
       const recovery = this.catalog.progression['endlessMode预留'].boss.killRecovery[e.bossTier];
-      if (recovery > 0 && this.coreHp < this.maxCoreHp) {
-        const healed = Math.min(recovery, this.maxCoreHp - this.coreHp);
-        this.coreHp += healed;
-        this.effects.push({
-          id: this.nextId(), kind: 'text', x: e.x, y: e.y - 42, radius: 0,
-          ttl: 1.0, maxTtl: 1.0, element: 'recovery', label: `阵枢 +${healed}`,
-        });
-      }
+      this.restoreCoreHp(recovery);
     }
     this.addSignXp(e.signExp);
     if (this.focusEnemyId === e.id) this.setFocusEnemy(null);

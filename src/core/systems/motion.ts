@@ -119,9 +119,14 @@ export function updateEnemies(dt: number, ctx: CombatContext): void {
     if (e.regenPerSec > 0 && e.hp > 0) e.hp = Math.min(e.maxHp, e.hp + e.maxHp * e.regenPerSec * dt);
     if (e.healRatio > 0 && e.hp > 0) {
       e.healTimer += dt;
-      if (e.healTimer >= 15) {
+      if (e.healTimer >= e.healInterval) {
         e.healTimer = 0;
-        e.hp = Math.min(e.maxHp, e.hp + e.maxHp * e.healRatio);
+        // 萨满：每 healInterval 秒为半径内友军（含自身）恢复 healRatio 比例生命，不溢出
+        for (const ally of ctx.enemies) {
+          if (!ally.alive || ally.hp <= 0) continue;
+          if (Math.hypot(ally.x - e.x, ally.y - e.y) > e.healRadius) continue;
+          ally.hp = Math.min(ally.maxHp, ally.hp + ally.maxHp * e.healRatio);
+        }
       }
     }
     if (!e.alive) continue;

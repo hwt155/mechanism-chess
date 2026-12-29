@@ -6,7 +6,7 @@ import { signToModifiers } from './signEffects';
 const STAT_CONSUMED = new Set([
   'atkLevel', 'masteryLevel', 'attackSpeedMul', 'rangeAdd', 'atkMul',
   'collectBonus', 'amplifyBonus', 'skillCooldownMul', 'skillRadiusAdd',
-  'killPointsMul', 'roundEndPoints', 'startPointsAdd', 'coreHpAdd', 'coreDamageReduce',
+  'killPointsMul', 'roundEndPoints', 'startPointsAdd', 'coreHpAdd', 'coreRestore', 'coreDamageReduce',
   'signCountAdd', 'freeRerollsAdd', 'rerollCostMul', 'qualityBonus',
   'guiAll', 'guiCostHalf', 'enemyHpMul', 'enemyDefAdd', 'leakDamageAdd',
 ]);
