@@ -1,4 +1,4 @@
-import type { Catalog, ControlResistConfig, TowerEntry } from '../../data/schema';
+import type { Catalog, ControlResistConfig, EnemyEntry, TowerEntry } from '../../data/schema';
 import { DEFAULT_VARIANT_RULES, type VariantRules } from '../variant';
 import type {
   AggregateStats, GameEvent, RuntimeEffect, RuntimeEnemy,
@@ -98,16 +98,24 @@ export class CombatSystem {
   private knockbackBuf: RuntimeEnemy[] = [];
   private attackBase: number;
   private triggerSet = new Set<string>();
+  private triggerValues = new Map<string, number>();
+  private enemyDefs: Map<string, EnemyEntry>;
   /** 确定性表现节拍计数，避免固定步长逻辑帧引入随机量。 */
   private auraTick = 0;
 
   constructor(readonly catalog: Catalog, rules: VariantRules = DEFAULT_VARIANT_RULES) {
     this.reaction = new ReactionSystem(catalog, rules);
     this.attackBase = (catalog.towers.meta.baseAttack ?? 10000) * (catalog.towers.meta.combatDamageScale ?? 1);
+    this.enemyDefs = new Map(catalog.enemies.enemies.map((d) => [d.id, d]));
   }
 
   private towerDef(id: string): TowerEntry | undefined {
     return this.catalog.towers.towers.find((d) => d.id === id);
+  }
+
+  /** 按 enemies.json 的 tags 判定小型敌人（灵签·兴波禁锢范围）。 */
+  private isSmallEnemy(e: RuntimeEnemy): boolean {
+    return this.enemyDefs.get(e.defId)?.tags.includes('small') ?? false;
   }
 
   private attackOf(def: TowerEntry, stats: AggregateStats): number {
@@ -135,7 +143,13 @@ export class CombatSystem {
   step(dt: number, ctx: CombatContext): void {
     this.auraTick++;
     this.triggerSet.clear();
-    for (const m of ctx.stats.activeTriggers) if (m.stat) this.triggerSet.add(m.stat);
+    this.triggerValues.clear();
+    for (const m of ctx.stats.activeTriggers) {
+      if (m.stat) {
+        this.triggerSet.add(m.stat);
+        if (m.value !== undefined) this.triggerValues.set(m.stat, m.value);
+      }
+    }
     updateEnemies(dt, ctx);
     this.enemyHash.rebuild(ctx.enemies);
     this.updateAuraTowers(dt, ctx);
@@ -175,7 +189,7 @@ export class CombatSystem {
       const range = computeTowerRange(def, ctx.stats);
       const near = this.enemyHash.query(t.x, t.y, range, this.queryBuf);
       if (def.id === 'collect') {
-        const slow = Math.min(0.75, (def.auraSlow ?? 0.2) + ctx.stats.global.collectBonus * 0.002);
+        const slow = Math.min(0.75, (def.auraSlow ?? 0.2) + ctx.stats.global.collectSlowAdd);
         for (const e of near) applySlow(e, slow, 'collect', 0.3, ctx.control);
         // 善利货币回吸光环：常驻明显可见，范围敌人靠近时进一步强化
         if (this.auraTick % 28 === 0) {
@@ -610,7 +624,7 @@ export class CombatSystem {
         kind: 'flame', x: target.x, y: target.y, radius: 22, ttl: 0.4, maxTtl: 0.4, element: 'pyro', upgraded: true,
       });
     }
-    if (b.has('homingBubble') && !target.boss) {
+    if (b.has('homingBubble') && this.isSmallEnemy(target)) {
       applyHardControl(target, 'bind', 1.5, ctx.control);
     }
     if (b.has('frostBurst') && element === 'cryo') {
@@ -719,8 +733,10 @@ export class CombatSystem {
         for (const e of near) {
           const dir = Math.atan2(e.y - t.y, e.x - t.x) - angle;
           if (Math.abs(Math.atan2(Math.sin(dir), Math.cos(dir))) > 0.9) continue;
-          const slow = this.triggerSet.has('repelSlow') ? 0.4 : 0.7;
-          applySlow(e, 1 - slow, 'repel', this.triggerSet.has('repelSlow') ? 8 : 5, ctx.control);
+          // ling_61「震慑」按签值减速 30% 并延长至 8s；无签为基础 30% 5s
+          const hasRepelSlow = this.triggerSet.has('repelSlow');
+          const slow = hasRepelSlow ? (this.triggerValues.get('repelSlow') ?? 0.30) : 0.30;
+          applySlow(e, Math.min(0.9, Math.max(0, slow)), 'repel', hasRepelSlow ? 8 : 5, ctx.control);
           const dist = applyKnockback(e, 30, ctx.control);
           e.progress = Math.max(0, e.progress - dist);
           advanceAlongPath(e, -dist, ctx);

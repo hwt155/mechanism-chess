@@ -21,7 +21,7 @@ export function emptyCompilerStats(): AggregateStats {
       killPointsMul: 1, roundEndPoints: 0, startPointsAdd: 0, coreHpAdd: 0, coreRestore: 0,
       coreDamageReduce: 0, signCountAdd: 0, freeRerollsAdd: 0, rerollCostMul: 1,
       qualityBonus: 0, guiAll: false, guiCostHalf: false, enemyHpMul: 1,
-      enemyDefAdd: 0, leakDamageAdd: 0, collectBonus: 0, amplifyBonus: 0,
+      enemyDefAdd: 0, leakDamageAdd: 0, collectBonus: 0, collectSlowAdd: 0, amplifyBonus: 0,
       skillCooldownMul: 1, skillRadiusAdd: 0,
     },
     towers: {}, reactions: {}, activeTriggers: [],

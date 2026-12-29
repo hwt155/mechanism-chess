@@ -5,7 +5,7 @@ import { signToModifiers } from './signEffects';
 /** compiler.ts 消费的 stat 类字段。 */
 const STAT_CONSUMED = new Set([
   'atkLevel', 'masteryLevel', 'attackSpeedMul', 'rangeAdd', 'atkMul',
-  'collectBonus', 'amplifyBonus', 'skillCooldownMul', 'skillRadiusAdd',
+  'collectBonus', 'collectSlowAdd', 'amplifyBonus', 'skillCooldownMul', 'skillRadiusAdd',
   'killPointsMul', 'roundEndPoints', 'startPointsAdd', 'coreHpAdd', 'coreRestore', 'coreDamageReduce',
   'signCountAdd', 'freeRerollsAdd', 'rerollCostMul', 'qualityBonus',
   'guiAll', 'guiCostHalf', 'enemyHpMul', 'enemyDefAdd', 'leakDamageAdd',

@@ -159,3 +159,75 @@ describe('风住尘香扇面击退（R2.2）', () => {
     expect(p2 - many.e.progress).toBeLessThan(37);
   });
 });
+
+describe('辅助机关灵签口径修正（ling_60 / ling_61 / ling_27）', () => {
+  it('ling_60 增强善利光环减速，ling_25 只加回点不附带减速', () => {
+    const setup = (sign?: string) => {
+      const g = newGame();
+      g.startRound();
+      g.clearPendingSpawns();
+      if (sign) g.debugGrantSign(sign);
+      const pad = g.getPads()[0];
+      g.buildTower('collect', pad.x, pad.y);
+      g.debugSpawn('hillichurl', 1);
+      const e = g.enemies[0];
+      placeEnemy(e, pad.x + 30, pad.y);
+      e.hp = e.maxHp = 1e6;
+      g.step(1 / 60);
+      return e;
+    };
+    expect(setup().slowFactor).toBeCloseTo(0.8);
+    expect(setup('ling_25').slowFactor).toBeCloseTo(0.8);
+    expect(setup('ling_60').slowFactor).toBeCloseTo(0.6);
+  });
+
+  it('ling_61 驱斥击退后减速 30% 持续 8s，无签为基础 30% 5s', () => {
+    const setup = (sign?: string) => {
+      const g = newGame();
+      g.startRound();
+      g.clearPendingSpawns();
+      if (sign) g.debugGrantSign(sign);
+      g.debugSpawn('hillichurl', 1);
+      const e = g.enemies[0];
+      g.step(2.0);
+      const pad = g.getPads().reduce((best, p) =>
+        Math.hypot(p.x - e.x, p.y - e.y) < Math.hypot(best.x - e.x, best.y - e.y) ? p : best);
+      const t = g.buildTower('repel', pad.x, pad.y)!;
+      t.rotation = Math.atan2(e.y - t.y, e.x - t.x);
+      t.cooldown = 0;
+      g.step(1 / 60);
+      return e;
+    };
+    const base = setup();
+    expect(base.slowFactor).toBeCloseTo(0.7);
+    expect(base.slowTimer).toBeCloseTo(5);
+    const withSign = setup('ling_61');
+    expect(withSign.slowFactor).toBeCloseTo(0.7);
+    expect(withSign.slowTimer).toBeCloseTo(8);
+  });
+
+  it('ling_27 追踪水泡仅禁锢小型敌人，中/大型敌人不受禁锢', () => {
+    const setup = (enemyId: string) => {
+      const g = newGame();
+      g.startRound();
+      g.clearPendingSpawns();
+      g.debugGrantSign('ling_27');
+      const pad = g.getPads()[0];
+      const t = g.buildTower('water', pad.x, pad.y)!;
+      g.spawnEnemy({ enemyId, pathIndex: 0, hpMul: 1, talents: [] });
+      const e = g.enemies[0];
+      e.hp = e.maxHp = 1e6;
+      let maxBind = 0;
+      for (let i = 0; i < 180; i++) {
+        placeEnemy(e, t.x + 40, t.y);
+        g.step(1 / 60);
+        maxBind = Math.max(maxBind, e.bindTimer);
+      }
+      return maxBind;
+    };
+    expect(setup('hillichurl')).toBeGreaterThan(0);
+    expect(setup('shaman')).toBeGreaterThan(0);
+    expect(setup('abyssMage')).toBe(0);
+    expect(setup('ruinGuard')).toBe(0);
+  });
+});

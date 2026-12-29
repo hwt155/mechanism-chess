@@ -107,7 +107,7 @@ export function signToModifiers(
   if (id === 'ling_25') return [m(id, 'stat', 'collectBonus', 10)];
   if (id === 'ling_58') return [m(id, 'stat', 'rangeAdd', 50, 'tower', 'amplify')];
   if (id === 'ling_59') return [m(id, 'stat', 'rangeAdd', 23, 'tower', 'collect')];
-  if (id === 'ling_60') return [m(id, 'stat', 'attackSpeedMul', 0.20, 'tower', 'collect')];
+  if (id === 'ling_60') return [m(id, 'stat', 'collectSlowAdd', 0.20)];
   if (id === 'ling_61') return [m(id, 'trigger', 'repelSlow', 0.30)];
   if (id === 'ling_62') return [m(id, 'stat', 'attackSpeedMul', 1.0, 'tower', 'repel')];
   if (id === 'ling_55') return [m(id, 'trigger', 'bindDurationAdd', 2)];

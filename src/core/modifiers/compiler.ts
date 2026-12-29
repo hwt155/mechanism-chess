@@ -40,6 +40,7 @@ function emptyStats(): AggregateStats {
       enemyDefAdd: 0,
       leakDamageAdd: 0,
       collectBonus: 0,
+      collectSlowAdd: 0,
       amplifyBonus: 0,
       skillCooldownMul: 1,
       skillRadiusAdd: 0,
@@ -238,6 +239,7 @@ function applyModifier(stats: AggregateStats, m: Modifier, ctx: CompileContext):
     case 'rangeAdd': targetObj.rangeAdd += v; break;
     case 'atkMul': targetObj.atkMul += v; break;
     case 'collectBonus': g.collectBonus += v; break;
+    case 'collectSlowAdd': g.collectSlowAdd += v; break;
     case 'amplifyBonus': g.amplifyBonus += v; break;
     case 'skillCooldownMul': g.skillCooldownMul *= 1 + v; break;
     case 'skillRadiusAdd': g.skillRadiusAdd += v; break;

@@ -352,6 +352,8 @@ export interface AggregateStats {
     enemyDefAdd: number;
     leakDamageAdd: number;
     collectBonus: number;
+    /** 灵签·巧用（ling_60）提供的善利光环额外减速比例。 */
+    collectSlowAdd: number;
     amplifyBonus: number;
     skillCooldownMul: number;
     skillRadiusAdd: number;
