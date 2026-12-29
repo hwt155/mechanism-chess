@@ -20,6 +20,7 @@ const DIM_DELAY_MS = 3000;
 export class DebugPanelController {
   open = false;
   collapsed = false;
+  private openedOnce = false;
   private snapEdge: SnapEdge = 'right';
   private snapAlong = 0;
   private dimTimer: number | null = null;
@@ -45,9 +46,15 @@ export class DebugPanelController {
     this.collapsed = false;
     this.clearDimTimer();
     $('debug-collapsed').classList.add('hidden');
-    $('debug-panel').classList.remove('hidden');
-    this.clampPanel();
+    const panel = $('debug-panel');
+    panel.classList.remove('hidden');
+    // 先渲染内容再取尺寸居中，否则空面板高度会导致垂直偏移
     this.renderPanel();
+    if (!this.openedOnce) {
+      this.openedOnce = true;
+      this.centerPanel();
+    }
+    this.clampPanel();
   }
 
   /** 渲染调试控件并绑定对局调试接口。 */
@@ -77,7 +84,13 @@ export class DebugPanelController {
       </div>
       <div class="debug-perf">
         <div class="debug-perf-title">性能埋点</div>
-        <div id="perf-panel">等待首帧…</div>
+        <div id="perf-panel">
+          <div class="row"><span>后端</span><span class="ok">--</span></div>
+          <div class="row"><span>FPS</span><span class="ok">--</span></div>
+          <div class="row"><span>逻辑 / 渲染</span><span>-- / -- ms</span></div>
+          <div class="row"><span>敌 / 弹 / 塔</span><span>-- / -- / --</span></div>
+          <div class="row"><span>JS 堆</span><span>-- MB</span></div>
+        </div>
       </div>`;
     bindIosSwitch($('dbg-unlock') as HTMLInputElement);
     ($('dbg-unlock') as HTMLInputElement).addEventListener('change', (ev) => {
@@ -177,7 +190,18 @@ export class DebugPanelController {
     return edges.reduce((best, cur) => cur[1] < best[1] ? cur : best)[0];
   }
 
-  /** 夹紧展开面板，保证标题栏与全部内容都不会被拖出视口。 */
+  /** 首次打开时把面板放在屏幕正中，随后由 clampPanel 保证完整可见。 */
+  private centerPanel(): void {
+    const panel = $('debug-panel');
+    const left = Math.max(0, Math.round((window.innerWidth - panel.offsetWidth) / 2));
+    const top = Math.max(0, Math.round((window.innerHeight - panel.offsetHeight) / 2));
+    panel.style.right = 'auto';
+    panel.style.bottom = 'auto';
+    panel.style.left = `${left}px`;
+    panel.style.top = `${top}px`;
+  }
+
+  /** 夹紧展开面板，保证标题栏与全部内容都不会被拖出视口（打开/展开时全显）。 */
   private clampPanel(): void {
     const panel = $('debug-panel');
     if (panel.classList.contains('hidden')) return;
@@ -186,6 +210,25 @@ export class DebugPanelController {
     const h = panel.offsetHeight;
     const x = this.clamp(rect.left, 0, Math.max(0, window.innerWidth - w));
     const y = this.clamp(rect.top, 0, Math.max(0, window.innerHeight - h));
+    panel.style.right = 'auto';
+    panel.style.bottom = 'auto';
+    panel.style.left = `${x}px`;
+    panel.style.top = `${y}px`;
+  }
+
+  /**
+   * 拖动时只约束标题栏（拖动区）完整留在视口内，允许面板其余区域被拖出屏幕。
+   * 标题栏相对面板的偏移通过实时矩形差值取得，兼容 border 与 sticky 定位。
+   */
+  private clampToHandle(left: number, top: number): void {
+    const panel = $('debug-panel');
+    const handle = $('debug-drag');
+    const pRect = panel.getBoundingClientRect();
+    const hRect = handle.getBoundingClientRect();
+    const hx = hRect.left - pRect.left;
+    const hy = hRect.top - pRect.top;
+    const x = this.clamp(left, -hx, Math.max(-hx, window.innerWidth - hRect.width - hx));
+    const y = this.clamp(top, -hy, Math.max(-hy, window.innerHeight - hRect.height - hy));
     panel.style.right = 'auto';
     panel.style.bottom = 'auto';
     panel.style.left = `${x}px`;
@@ -228,13 +271,7 @@ export class DebugPanelController {
     let dragging = false, offX = 0, offY = 0;
     window.addEventListener('pointermove', (ev: PointerEvent) => {
       if (!dragging) return;
-      const rect = panel.getBoundingClientRect();
-      const x = this.clamp(ev.clientX - offX, 0, Math.max(0, window.innerWidth - rect.width));
-      const y = this.clamp(ev.clientY - offY, 0, Math.max(0, window.innerHeight - rect.height));
-      panel.style.right = 'auto';
-      panel.style.bottom = 'auto';
-      panel.style.left = `${x}px`;
-      panel.style.top = `${y}px`;
+      this.clampToHandle(ev.clientX - offX, ev.clientY - offY);
     });
     window.addEventListener('pointerup', () => { dragging = false; });
     handle.addEventListener('pointerdown', (ev) => {
@@ -251,7 +288,10 @@ export class DebugPanelController {
     });
     window.addEventListener('resize', () => {
       if (this.collapsed) this.placeCollapsed();
-      else this.clampPanel();
+      else {
+        const rect = panel.getBoundingClientRect();
+        this.clampToHandle(rect.left, rect.top);
+      }
     });
   }
 
