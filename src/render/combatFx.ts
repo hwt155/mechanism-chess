@@ -686,3 +686,19 @@ export function drawTowerAura(
     }
   }
 }
+
+/** 长 CD 机关静默状态：半透明黑色扇形（满冷却时为整圆）逆时针递减表示剩余冷却。 */
+export function drawTowerSilence(g: Graphics, t: RuntimeTower): void {
+  const ratio = t.cooldownMax > 0
+    ? Math.max(0, Math.min(1, t.cooldown / t.cooldownMax)) : 0;
+  if (ratio <= 0) return;
+  const r = 15;
+  // 从 12 点方向逆时针展开，随剩余冷却减少而逆时针收窄
+  const start = -Math.PI / 2;
+  const end = start - Math.PI * 2 * ratio;
+  g.moveTo(t.x, t.y)
+    .lineTo(t.x + Math.cos(start) * r, t.y + Math.sin(start) * r)
+    .arc(t.x, t.y, r, start, end, true)
+    .closePath()
+    .fill({ color: 0x000000, alpha: 0.55 });
+}

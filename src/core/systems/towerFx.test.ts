@@ -119,4 +119,29 @@ describe('机关转向与专属战斗表现', () => {
     for (let i = 0; i < 60; i++) amplify.g.step(1 / 60);
     expect(amplify.g.effects.some((f) => f.kind === 'fieldBuff' || f.kind === 'link')).toBe(true);
   });
+
+  it('长 CD 机关生效后进入静默并记录倒计时，冷却结束解除静默', () => {
+    const repel = setup('repel');
+    repel.t.rotation = Math.atan2(repel.e.y - repel.t.y, repel.e.x - repel.t.x);
+    for (let i = 0; i < 10; i++) repel.g.step(1 / 60);
+    expect(repel.t.cooldownMax).toBeCloseTo(6);
+    expect(repel.t.cooldown).toBeGreaterThan(0);
+    expect(repel.t.cooldown).toBeLessThanOrEqual(repel.t.cooldownMax);
+    const before = repel.t.cooldown;
+    repel.g.step(0.5);
+    expect(repel.t.cooldown).toBeCloseTo(before - 0.5, 5);
+    repel.t.cooldown = 0.05; // 快进到静默结束前
+    repel.g.enemies.length = 0; // 移走敌人，避免冷却结束后立即再次触发
+    repel.g.step(0.1);
+    expect(repel.t.cooldown).toBe(0);
+    expect(repel.t.cooldownMax).toBe(0);
+  });
+
+  it('无修复灵签时绊缚与诡雷一次性自毁，不进入静默冷却', () => {
+    for (const id of ['bind', 'mine']) {
+      const scene = setup(id);
+      for (let i = 0; i < 10; i++) scene.g.step(1 / 60);
+      expect(scene.g.towers.some((t) => t.defId === id)).toBe(false);
+    }
+  });
 });

@@ -12,6 +12,15 @@ import { selectSecondaryTarget, selectTarget } from './targeting';
 /** 圆形地形阻挡体（供岩造物 / 地形扩展；当前地图为空数组）。 */
 export interface TerrainBlock { x: number; y: number; r: number }
 
+/** 修复灵签使绊缚/诡雷复用时的静默冷却（秒）。 */
+const REPAIR_SILENCE_SEC = 15;
+
+/** 触发后进入静默并记录总冷却时长，供渲染显示倒计时。 */
+function enterSilence(t: RuntimeTower, seconds: number): void {
+  t.cooldown = seconds;
+  t.cooldownMax = seconds;
+}
+
 /** 元素对应的专属命中表现类型，替代通用靶心圆环。 */
 function elementFxKind(element: string): RuntimeEffect['kind'] {
   switch (element) {
@@ -643,11 +652,13 @@ export class CombatSystem {
       const def = this.towerDef(t.defId);
       if (!def || def.category !== 'control' && def.category !== 'burst') continue;
       t.cooldown = Math.max(0, t.cooldown - dt);
+      if (t.cooldown === 0) t.cooldownMax = 0;
       if (t.cooldown > 0) continue;
       const near = this.enemyHash.query(t.x, t.y, def.range, this.queryBuf);
       const target = selectTarget(near, ctx.focusEnemyId);
       if (!target) continue;
       if (def.id === 'bind') {
+        ctx.emit({ type: 'attack', tower: 'bind', element: 'physical', x: t.x, y: t.y });
         const duration = (def.bindDuration ?? 3) + (this.triggerSet.has('bindDurationAdd') ? 2 : 0);
         target.bindTimer = Math.max(target.bindTimer, duration);
         if (this.triggerSet.has('bindDamageBonus')) {
@@ -658,8 +669,9 @@ export class CombatSystem {
           radius: target.radius + 8, ttl: 0.65, maxTtl: 0.65, element: 'bind',
         });
         if (!ctx.stats.towers.bind?.behaviors?.has('repairBind')) ctx.towers.splice(i, 1);
-        else t.cooldown = 15;
+        else enterSilence(t, REPAIR_SILENCE_SEC);
       } else if (def.id === 'mine') {
+        ctx.emit({ type: 'attack', tower: 'mine', element: def.element, x: t.x, y: t.y });
         const atk = this.attackOf(def, ctx.stats);
         const before = ctx.enemies.length;
         this.applyHit(target, atk, def.element, 0, def.splash ?? 70, ctx);
@@ -670,7 +682,7 @@ export class CombatSystem {
           for (const e of extra) this.applyHit(e, atk * 0.75, def.element, 0, 0, ctx);
         }
         if (!ctx.stats.towers.mine?.behaviors?.has('repairMine')) ctx.towers.splice(i, 1);
-        else t.cooldown = 15;
+        else enterSilence(t, REPAIR_SILENCE_SEC);
       } else if (def.id === 'repel') {
         if (ctx.rules.enableElementShields && target.shield && target.shield.hp > 0) continue; // 官方：驱斥对护盾敌人无效
         // 可旋转机关按朝向选择扇面内敌人；未旋转时以目标方向为准
@@ -686,7 +698,7 @@ export class CombatSystem {
           hitAny = true;
         }
         if (!hitAny) continue;
-        t.cooldown = (def.interval ?? 6) / (ctx.stats.towers.repel?.attackSpeedMul ?? 1);
+        enterSilence(t, (def.interval ?? 6) / (ctx.stats.towers.repel?.attackSpeedMul ?? 1));
         this.effect(ctx, {
           kind: 'barrier', x: t.x, y: t.y, radius: def.range, ttl: 0.48, maxTtl: 0.48,
           element: 'anemo', label: String(angle),

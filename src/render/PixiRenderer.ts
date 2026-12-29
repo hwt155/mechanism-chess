@@ -232,10 +232,12 @@ export class PixiRenderer implements RenderContext {
     const def = this.catalog.towers.towers.find((d) => d.id === t.defId);
     if (!def) return;
     const color = ELEMENT_COLOR[def.element] ?? 0x8fa9e8;
+    const silent = t.cooldown > 0 && t.cooldownMax > 0;
     const g = this.acquire();
-    g.circle(t.x, t.y + 2, 19).fill({ color: 0x4b8a2c, alpha: 0.22 });
-    g.circle(t.x, t.y, 18).fill(0xfff6dc).stroke({ width: 2.6, color: 0x8c5a2b });
-    g.circle(t.x, t.y, 14).stroke({ width: 1.2, color, alpha: 0.65 });
+    g.circle(t.x, t.y + 2, 19).fill({ color: 0x4b8a2c, alpha: silent ? 0.08 : 0.22 });
+    g.circle(t.x, t.y, 18).fill(silent ? 0xc9c3ba : 0xfff6dc)
+      .stroke({ width: 2.6, color: silent ? 0x8d8d8d : 0x8c5a2b });
+    g.circle(t.x, t.y, 14).stroke({ width: 1.2, color: silent ? 0x9a9a9a : color, alpha: 0.65 });
     if (def.rotatable) {
       const dx = Math.cos(t.rotation);
       const dy = Math.sin(t.rotation);
@@ -243,17 +245,24 @@ export class PixiRenderer implements RenderContext {
       const py = dx;
       g.moveTo(t.x + dx * 13, t.y + dy * 13)
         .lineTo(t.x + dx * 24, t.y + dy * 24)
-        .stroke({ width: 2.8, color: 0xf2d06b, alpha: 0.98 });
+        .stroke({ width: 2.8, color: silent ? 0x9e9e9e : 0xf2d06b, alpha: 0.98 });
       g.poly([
         t.x + dx * 27, t.y + dy * 27,
         t.x + dx * 19 + px * 4.5, t.y + dy * 19 + py * 4.5,
         t.x + dx * 19 - px * 4.5, t.y + dy * 19 - py * 4.5,
-      ]).fill({ color: 0xfff4c4, alpha: 0.95 }).stroke({ width: 1.2, color: 0x8c5a2b });
+      ]).fill({ color: silent ? 0xd4d4d4 : 0xfff4c4, alpha: 0.95 })
+        .stroke({ width: 1.2, color: silent ? 0x8d8d8d : 0x8c5a2b });
     }
-    // 善利/玄名常驻法阵、可旋转机关朝向扇面与蓄力状态
-    drawTowerAura(g, t, def, this.elapsed, computeTowerRange(def, this.compilerStats()));
+    // 善利/玄名常驻法阵、可旋转机关朝向扇面与蓄力状态；静默期间收起生效预览
+    if (!silent) drawTowerAura(g, t, def, this.elapsed, computeTowerRange(def, this.compilerStats()));
     this.towerLayer.addChild(g);
-    this.sprite(this.towerTextures.get(t.defId), t.x, t.y, 36, 1, this.towerLayer);
+    this.sprite(this.towerTextures.get(t.defId), t.x, t.y, 36,
+      silent ? 0.9 : 1, this.towerLayer, silent ? 0x8a8a8a : 0xffffff);
+    if (silent) {
+      const sil = this.acquire();
+      drawTowerSilence(sil, t);
+      this.towerLayer.addChild(sil);
+    }
     const buffCount = snap.selectedSigns.filter((s) => {
       const tid = resolveSignTower(s.name, s.target);
       return tid === t.defId;

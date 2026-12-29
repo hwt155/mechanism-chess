@@ -89,7 +89,10 @@ export interface RuntimeTower {
   x: number;
   y: number;
   rotation: number;
+  /** 下一次生效的剩余静默冷却（秒）；仅长 CD 控制/爆发机关在生效后进入静默。 */
   cooldown: number;
+  /** 本次静默的总冷却时长（秒）；>0 表示处于静默状态，供渲染显示进度与倒计时。 */
+  cooldownMax: number;
   facing: number;
   pulseTimer: number;
   /** 蓄雷：命中后自身攻击力加成叠层与计时。 */
