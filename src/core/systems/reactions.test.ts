@@ -3,7 +3,8 @@ import { catalog } from '../../data/catalog';
 import { defaultControlState, type AggregateStats, type RuntimeEnemy } from '../types';
 import { DEFAULT_VARIANT_RULES, FULL_RULES } from '../variant';
 import { ReactionSystem } from './reactions';
-import { CombatSystem } from './combat';
+import { CombatSystem, type CombatContext } from './combat';
+import { updateEnemies } from './motion';
 
 function emptyStats(): AggregateStats {
   return {
@@ -65,6 +66,40 @@ describe('元素反应注册表（完整玩法开关开启）', () => {
     const e = enemy();
     reactions.resolve(e, 'pyro', emptyStats(), 1000);
     expect(e.auras.get('pyro')).toBe(8);
+  });
+
+  it('感电到期清零 DOT 状态，零伤害重触发不继承过期 DPS', () => {
+    const e = enemy('hydro');
+    const out = reactions.resolve(e, 'electro', emptyStats(), 1000);
+    expect(out.reactionId).toBe('electroCharged');
+    expect(e.dotTimer).toBe(4);
+    expect(e.dotTick).toBe(0.5);
+    expect(e.dotDps).toBeGreaterThan(0);
+    const oldDps = e.dotDps;
+    let ticks = 0;
+    let dotDamage = 0;
+    const ctx = {
+      enemies: [e], paths: [[[0, 5], [19, 5]]], cellPx: 40,
+      control: catalog.progression['endlessMode预留'].controlResist,
+      effects: [], nextId: () => 1,
+      damage: (target: RuntimeEnemy, raw: number) => {
+        ticks++;
+        dotDamage += raw;
+        target.hp -= raw;
+      },
+    } as unknown as CombatContext;
+    for (let i = 0; i < 240; i++) updateEnemies(1 / 60, ctx);
+    expect(ticks).toBe(8); // 4s / 0.5s 恰好 8 跳，不受固定步长浮点尾巴影响
+    expect(dotDamage).toBeCloseTo(300); // 1000 × 0.30
+    expect(e.dotTimer).toBe(0);
+    expect(e.dotDps).toBe(0);
+    expect(e.dotElement).toBe('');
+    expect(e.dotTick).toBeUndefined();
+    e.auras.set('hydro', 8);
+    reactions.resolve(e, 'electro', emptyStats(), 0);
+    expect(e.dotTimer).toBe(4);
+    expect(e.dotDps).toBe(0); // 不继承已过期的 oldDps
+    expect(oldDps).toBeGreaterThan(0);
   });
 });
 

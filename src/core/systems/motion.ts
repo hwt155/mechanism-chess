@@ -122,9 +122,17 @@ export function updateEnemies(dt: number, ctx: CombatContext): void {
     if (e.dotTimer > 0) {
       e.dotTimer -= dt;
       e.dotInterval -= dt;
-      if (e.dotInterval <= 0) {
+      const tick = e.dotTick ?? 0.5;
+      if (e.dotInterval <= 1e-9) { // 容忍固定步长浮点尾巴，保证 4s / 0.5s 恰好 8 跳
+        e.dotInterval = tick;
+        ctx.damage?.(e, e.dotDps * tick, e.dotElement, false);
+      }
+      if (e.dotTimer <= 1e-9) {
+        e.dotTimer = 0;
+        e.dotDps = 0;
+        e.dotElement = '';
         e.dotInterval = 0.5;
-        ctx.damage?.(e, e.dotDps * 0.5, e.dotElement, false);
+        e.dotTick = undefined;
       }
     }
     if (e.regenPerSec > 0 && e.hp > 0) e.hp = Math.min(e.maxHp, e.hp + e.maxHp * e.regenPerSec * dt);

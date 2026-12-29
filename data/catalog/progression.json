@@ -102,6 +102,7 @@
       "leakDamage": { "mini": 1, "major": 2 }
     },
     "controlResist": {
+      "normalImmuneSec": 0.3,
       "tiers": {
         "mini": { "hardDurationMul": 0.60, "hardDurationCap": 1.2, "immuneSec": 1.5, "minSpeedFactor": 0.45, "knockbackMul": 0.50 },
         "major": { "hardDurationMul": 0.35, "hardDurationCap": 0.8, "immuneSec": 2.5, "minSpeedFactor": 0.65, "knockbackMul": 0.25 }

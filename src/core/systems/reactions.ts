@@ -50,9 +50,13 @@ export class ReactionSystem {
         enemy.physResistTimer = Math.max(enemy.physResistTimer, r.duration ?? 12);
       }
       if (r.id === 'electroCharged') {
+        // 仅继承当前仍有效的 DOT 强度，避免过期残留被零伤害技能/元素环续命
+        const activeDps = enemy.dotTimer > 0 ? enemy.dotDps : 0;
+        const tick = r.tick ?? 0.5;
         enemy.dotElement = 'electro';
-        enemy.dotDps = Math.max(enemy.dotDps, bonusDamage > 0 ? bonusDamage / (r.duration ?? 4) : baseDamage * 0.15);
-        enemy.dotInterval = r.tick ?? 0.5;
+        enemy.dotDps = Math.max(activeDps, bonusDamage > 0 ? bonusDamage / (r.duration ?? 4) : baseDamage * 0.15);
+        enemy.dotTick = tick;
+        enemy.dotInterval = tick;
         enemy.dotTimer = r.duration ?? 4;
       }
       return {

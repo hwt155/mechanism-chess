@@ -41,13 +41,18 @@ function rng(seed = 11): () => number {
 }
 
 describe('普通敌人控制手感保持不变', () => {
-  it('冻结与禁锢按时解除，不会永久定身', () => {
+  it('冻结与禁锢按时解除，结束后 0.3s 免控窗内不可续杯', () => {
     const e = makeEnemy(null, 10, 'hillichurl');
     applyHardControl(e, 'freeze', 1.5, cfg);
     expect(e.frozenTimer).toBe(1.5);
+    expect(applyHardControl(e, 'bind', 0.5, cfg)).toBe(0); // 已受控期间不叠加第二种硬控
+    expect(e.bindTimer).toBe(0);
     advance(e, 1.5);
     expect(e.frozenTimer).toBe(0);
-    applyHardControl(e, 'bind', 0.5, cfg);
+    expect(e.control.immuneTimer).toBeCloseTo(cfg.normalImmuneSec);
+    expect(applyHardControl(e, 'bind', 0.5, cfg)).toBe(0); // 短免控窗内不可续杯
+    advance(e, cfg.normalImmuneSec);
+    expect(applyHardControl(e, 'bind', 0.5, cfg)).toBe(0.5);
     expect(e.bindTimer).toBe(0.5);
     advance(e, 0.5);
     expect(e.bindTimer).toBe(0);
@@ -70,12 +75,14 @@ describe('普通敌人控制手感保持不变', () => {
     expect(e.progress).toBeGreaterThan(startProgress);
   });
 
-  it('硬控无递减与免控窗，多减速可叠加至最低 10% 移速，击退不衰减', () => {
+  it('硬控无递减、仅 0.3s 短免控窗，多减速可叠加至最低 10% 移速，击退不衰减', () => {
     const e = makeEnemy(null, 10, 'hillichurl');
     expect(e.control.tier).toBeNull();
     for (let i = 0; i < 3; i++) {
       expect(applyHardControl(e, 'freeze', 3, cfg)).toBe(3);
       advance(e, 3);
+      expect(e.control.immuneTimer).toBeCloseTo(cfg.normalImmuneSec);
+      advance(e, cfg.normalImmuneSec);
       expect(e.control.immuneTimer).toBe(0);
     }
     expect(e.control.ccStreak).toBe(0);
@@ -119,13 +126,16 @@ describe('首领硬控边际递减与免控窗', () => {
 
   it('脱离控制 3 秒后递减层数逐层回落', () => {
     const e = makeEnemy('major', 10);
-    applyHardControl(e, 'freeze', 3, cfg);
-    applyHardControl(e, 'freeze', 3, cfg);
-    applyHardControl(e, 'freeze', 3, cfg);
+    for (let i = 0; i < 3; i++) {
+      const d = applyHardControl(e, 'freeze', 3, cfg);
+      expect(d).toBeGreaterThan(0);
+      advance(e, d + 0.05);
+      advance(e, e.control.immuneTimer + 0.05);
+    }
     expect(e.control.ccStreak).toBe(3);
-    advance(e, 5);
+    advance(e, 2.8);
     expect(e.control.ccStreak).toBe(3); // 免控期内不回落
-    advance(e, 3.2);
+    advance(e, 0.3);
     expect(e.control.ccStreak).toBe(2);
     advance(e, 3.2);
     expect(e.control.ccStreak).toBe(1);

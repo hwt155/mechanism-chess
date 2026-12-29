@@ -107,6 +107,8 @@ export interface RuntimeEnemy {
   physResistTimer: number;
   dotTimer: number;
   dotInterval: number;
+  /** 感电跳伤周期（来自 reactions.json 的 tick），可选以兼容既有测试 fixture。 */
+  dotTick?: number;
   dotDps: number;
   dotElement: string;
   healTimer: number;

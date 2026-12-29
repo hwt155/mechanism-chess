@@ -135,6 +135,8 @@ export class GameCore implements TowerState, SignFlowState, DebugHost {
         e.frozenTimer = 0;
         e.dotTimer = 0;
         e.dotDps = 0;
+        e.dotElement = '';
+        e.dotTick = undefined;
         e.physResistDown = 0;
         e.physResistTimer = 0;
       }

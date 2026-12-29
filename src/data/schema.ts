@@ -280,6 +280,8 @@ export interface ControlWaveTier {
 
 /** 首领控制抗性与边际递减配置。 */
 export interface ControlResistConfig {
+  /** 普通敌人硬控结束后的短免控窗（防连续硬控零间隔续杯）。 */
+  normalImmuneSec: number;
   tiers: { mini: ControlTierProfile; major: ControlTierProfile };
   diminishing: {
     hardSteps: number[];

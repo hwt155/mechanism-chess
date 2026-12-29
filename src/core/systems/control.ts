@@ -64,19 +64,20 @@ export function buildControlState(
 }
 
 /**
- * 施加冻结/禁锢并按连续受控次数递减，返回实际生效时长（0 表示处于免控窗被免疫）。
- * 硬控结束后由 tickControl() 开启免控窗，避免免疫窗在控制期间被消耗。
+ * 施加冻结/禁锢并按连续受控次数递减，返回实际生效时长（0 表示处于免控窗或被免疫）。
+ * 硬控结束后由 tickControl() 开启免控窗：普通敌人 0.3s、mini/major 按档位配置，
+ * 且已受控期间禁止冻结与禁锢叠加，避免多来源零间隔续杯形成永控。
  */
 export function applyHardControl(
   e: RuntimeEnemy, kind: HardControlKind, baseDuration: number, cfg: ControlResistConfig,
 ): number {
   const c = e.control;
+  if (c.immuneTimer > 0 || e.frozenTimer > 0 || e.bindTimer > 0) return 0;
   if (c.tier === null) {
-    if (kind === 'freeze') e.frozenTimer = Math.max(e.frozenTimer, baseDuration);
-    else e.bindTimer = Math.max(e.bindTimer, baseDuration);
+    if (kind === 'freeze') e.frozenTimer = baseDuration;
+    else e.bindTimer = baseDuration;
     return baseDuration;
   }
-  if (c.immuneTimer > 0) return 0;
   const steps = cfg.diminishing.hardSteps;
   const step = steps[Math.min(c.ccStreak, steps.length - 1)] ?? 1;
   const raw = baseDuration * c.hardDurationMul * step;
@@ -162,20 +163,21 @@ function tickElectroStacks(c: EnemyControlState, dt: number): void {
 export function tickControl(e: RuntimeEnemy, dt: number, cfg: ControlResistConfig): void {
   const c = e.control;
   tickElectroStacks(c, dt);
+  const wasHardControlled = e.frozenTimer > 0 || e.bindTimer > 0;
+  e.frozenTimer = decayTimer(e.frozenTimer, dt);
+  e.bindTimer = decayTimer(e.bindTimer, dt);
+  c.immuneTimer = decayTimer(c.immuneTimer, dt);
   if (c.tier === null) {
-    // 普通敌人同样必须逐帧推进硬控计时器，否则冻结/禁锢后永久定身
-    e.frozenTimer = decayTimer(e.frozenTimer, dt);
-    e.bindTimer = decayTimer(e.bindTimer, dt);
+    // 普通敌人硬控结束进入短免控窗，避免冻结/禁锢/绊缚零间隔续杯
+    if (wasHardControlled && e.frozenTimer <= 0 && e.bindTimer <= 0) {
+      c.immuneTimer = cfg.normalImmuneSec;
+    }
     if (e.slowTimer > 0) {
       e.slowTimer = decayTimer(e.slowTimer, dt);
       if (e.slowTimer <= 0) e.slowFactor = 1;
     }
     return;
   }
-  const wasHardControlled = e.frozenTimer > 0 || e.bindTimer > 0;
-  e.frozenTimer = decayTimer(e.frozenTimer, dt);
-  e.bindTimer = decayTimer(e.bindTimer, dt);
-  c.immuneTimer = decayTimer(c.immuneTimer, dt);
 
   if (wasHardControlled && e.frozenTimer <= 0 && e.bindTimer <= 0) {
     // 硬控刚结束：进入免控窗，禁止立即续杯；递减层数保留至逐步回落。

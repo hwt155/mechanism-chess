@@ -4,6 +4,7 @@ import { Registry } from '../registry';
 import type { AggregateStats } from '../types';
 import { FULL_RULES } from '../variant';
 import { applyHardControl, applyThunderBind, tickControl } from './control';
+import { GameCore } from '../game';
 import { buildRuntimeEnemy } from './spawn';
 import { signToModifiers } from './signEffects';
 
@@ -76,5 +77,37 @@ describe('灵签·嗔雷蛰霆禁锢', () => {
     for (let i = 0; i < 8; i++) expect(applyThunderBind(e, 1, cfg)).toBe(false);
     expect(e.bindTimer).toBe(0);
     expect(e.control.electroStacks).toBe(0);
+  });
+
+  it('无雷使巡行机关时，仅选嗔雷签不会让敌人产生禁锢或蛰霆层数', () => {
+    const g = new GameCore(catalog, () => 0.5, undefined, FULL_RULES);
+    g.startStage(1);
+    g.points = 999999;
+    g.debugUnlocked = true;
+    g.debugGrantSign('ling_45');
+    g.spawnEnemy({ enemyId: 'hillichurl', pathIndex: 0, hpMul: 100, talents: [] });
+    const e = g.enemies[0];
+    g.buildTower('water', g.pads[0].x, g.pads[0].y);
+    g.buildTower('ice', g.pads[1].x, g.pads[1].y);
+    g.startRound();
+    for (let i = 0; i < 60 * 15; i++) {
+      e.hp = e.maxHp;
+      g.step(1 / 60);
+    }
+    expect(e.bindTimer).toBe(0);
+    expect(e.control.electroStacks).toBe(0);
+  });
+
+  it('普通敌人硬控后 0.3s 免控窗阻止冻结与禁锢零间隔续杯', () => {
+    const e = makeEnemy();
+    expect(applyHardControl(e, 'bind', 1.5, cfg)).toBe(1.5);
+    expect(applyHardControl(e, 'freeze', 2, cfg)).toBe(0);
+    for (let i = 0; i < Math.round(1.5 * 60); i++) tickControl(e, 1 / 60, cfg);
+    expect(e.bindTimer).toBe(0);
+    expect(e.control.immuneTimer).toBeCloseTo(cfg.normalImmuneSec);
+    expect(applyHardControl(e, 'bind', 1.5, cfg)).toBe(0);
+    expect(applyHardControl(e, 'freeze', 2, cfg)).toBe(0);
+    for (let i = 0; i < Math.round(cfg.normalImmuneSec * 60) + 2; i++) tickControl(e, 1 / 60, cfg);
+    expect(applyHardControl(e, 'freeze', 2, cfg)).toBe(2);
   });
 });
