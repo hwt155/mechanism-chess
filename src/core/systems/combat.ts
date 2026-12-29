@@ -1,4 +1,4 @@
-import type { Catalog, TowerEntry } from '../../data/schema';
+import type { Catalog, ControlResistConfig, TowerEntry } from '../../data/schema';
 import { DEFAULT_VARIANT_RULES, type VariantRules } from '../variant';
 import type {
   AggregateStats, GameEvent, RuntimeEffect, RuntimeEnemy,
@@ -7,6 +7,7 @@ import type {
 import { SpatialHash } from './spatialHash';
 import { ReactionSystem } from './reactions';
 import { advanceAlongPath, updateEnemies } from './motion';
+import { applyHardControl, applyKnockback, applySlow } from './control';
 import { selectSecondaryTarget, selectTarget } from './targeting';
 
 /** 圆形地形阻挡体（供岩造物 / 地形扩展；当前地图为空数组）。 */
@@ -67,6 +68,8 @@ export interface CombatContext {
   focusEnemyId: number | null;
   /** 当前变体规则（反应 / 护盾 / 主动战技开关）。 */
   rules: VariantRules;
+  /** 首领控制抗性与边际递减配置。 */
+  control: ControlResistConfig;
   /** 可选地形阻挡体；实体弹道（火/冰/弩）命中时销毁，天降热焰弹无视。 */
   terrainBlocks?: TerrainBlock[];
   emit: (e: GameEvent) => void;
@@ -173,7 +176,7 @@ export class CombatSystem {
       const near = this.enemyHash.query(t.x, t.y, range, this.queryBuf);
       if (def.id === 'collect') {
         const slow = Math.min(0.75, (def.auraSlow ?? 0.2) + ctx.stats.global.collectBonus * 0.002);
-        for (const e of near) e.slowFactor = Math.min(e.slowFactor, 1 - slow);
+        for (const e of near) applySlow(e, slow, 'collect', 0.3, ctx.control);
         // 善利货币回吸光环：常驻明显可见，范围敌人靠近时进一步强化
         if (this.auraTick % 28 === 0) {
           this.effect(ctx, {
@@ -364,7 +367,7 @@ export class CombatSystem {
       const dir = Math.atan2(dy, dx) - angle;
       const diff = Math.atan2(Math.sin(dir), Math.cos(dir));
       if (Math.abs(diff) > halfAngle) continue;
-      const dist = e.boss ? knockback * 0.5 : knockback;
+      const dist = applyKnockback(e, knockback, ctx.control);
       e.progress = Math.max(0, e.progress - dist);
       advanceAlongPath(e, -dist, ctx);
       moved = true;
@@ -391,8 +394,9 @@ export class CombatSystem {
       if (e.frozenTimer > 0 || e.bindTimer > 0) continue;
       const dir = Math.atan2(e.y - t.y, e.x - t.x) - angle;
       if (Math.abs(Math.atan2(Math.sin(dir), Math.cos(dir))) > 0.45) continue;
-      e.progress = Math.max(0, e.progress - pull);
-      advanceAlongPath(e, -pull, ctx);
+      const dist = applyKnockback(e, pull, ctx.control);
+      e.progress = Math.max(0, e.progress - dist);
+      advanceAlongPath(e, -dist, ctx);
       moved = true;
     }
     if (moved) this.enemyHash.rebuild(ctx.enemies);
@@ -540,7 +544,7 @@ export class CombatSystem {
         ttl: 0.85, maxTtl: 0.85, element: reaction.reactionId ?? element, label: reaction.name,
       });
     }
-    if (this.triggerSet.has('bindOnHit')) target.bindTimer = Math.max(target.bindTimer, 1.5);
+    if (this.triggerSet.has('bindOnHit')) applyHardControl(target, 'bind', 1.5, ctx.control);
     if (this.triggerSet.has('resistDown')) {
       target.physResistDown = Math.max(target.physResistDown, 0.25);
       target.physResistTimer = 6;
@@ -572,8 +576,7 @@ export class CombatSystem {
     // ── 命中派生灵签行为 ──
     if (b.has('chillSlow') && element === 'cryo') {
       const slow = Math.min(0.75, 0.25 * (stacks.chillSlow ?? 1));
-      target.slowFactor = Math.min(target.slowFactor, 1 - slow);
-      target.slowTimer = Math.max(target.slowTimer, 5);
+      applySlow(target, slow, 'chillSlow', 5, ctx.control);
     }
     if (b.has('allResDown') && element === 'cryo') {
       target.allResDown = Math.max(target.allResDown, 0.25);
@@ -600,7 +603,7 @@ export class CombatSystem {
       });
     }
     if (b.has('homingBubble') && !target.boss) {
-      target.bindTimer = Math.max(target.bindTimer, 1.5);
+      applyHardControl(target, 'bind', 1.5, ctx.control);
     }
     if (b.has('frostBurst') && element === 'cryo') {
       const radius = 45 + (stacks.frostBurst ?? 1) * 5;
@@ -677,7 +680,7 @@ export class CombatSystem {
       if (def.id === 'bind') {
         ctx.emit({ type: 'attack', tower: 'bind', element: 'physical', x: t.x, y: t.y });
         const duration = (def.bindDuration ?? 3) + (this.triggerSet.has('bindDurationAdd') ? 2 : 0);
-        target.bindTimer = Math.max(target.bindTimer, duration);
+        applyHardControl(target, 'bind', duration, ctx.control);
         if (this.triggerSet.has('bindDamageBonus')) {
           this.damage(target, this.attackOf(def, ctx.stats) * 0.5, 'physical', ctx, true, 0);
         }
@@ -709,9 +712,10 @@ export class CombatSystem {
           const dir = Math.atan2(e.y - t.y, e.x - t.x) - angle;
           if (Math.abs(Math.atan2(Math.sin(dir), Math.cos(dir))) > 0.9) continue;
           const slow = this.triggerSet.has('repelSlow') ? 0.4 : 0.7;
-          e.slowFactor = Math.min(e.slowFactor, slow);
-          e.progress = Math.max(0, e.progress - 30);
-          advanceAlongPath(e, -30, ctx);
+          applySlow(e, 1 - slow, 'repel', this.triggerSet.has('repelSlow') ? 8 : 5, ctx.control);
+          const dist = applyKnockback(e, 30, ctx.control);
+          e.progress = Math.max(0, e.progress - dist);
+          advanceAlongPath(e, -dist, ctx);
           hitAny = true;
         }
         if (!hitAny) continue;

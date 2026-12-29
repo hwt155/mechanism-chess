@@ -26,6 +26,39 @@ export interface EnemyFieldDot {
   source: string;
 }
 
+/** 单个减速来源：按来源类型幂等覆盖，避免每帧光环叠加导致无限递减。 */
+export interface EnemySlowSource {
+  slow: number;
+  timer: number;
+}
+
+/** 敌人控制抗性与边际递减运行时状态；普通敌人使用 defaultControlState() 保持原手感。 */
+export interface EnemyControlState {
+  tier: 'mini' | 'major' | null;
+  hardDurationMul: number;
+  hardDurationCap: number;
+  immuneSec: number;
+  immuneTimer: number;
+  minSpeedFactor: number;
+  knockbackMul: number;
+  /** 连续硬控次数，用于递减阶梯索引。 */
+  ccStreak: number;
+  /** 脱离硬控后的逐层恢复计时。 */
+  ccDecayTimer: number;
+  slowSources: Map<string, EnemySlowSource>;
+  knockStreak: number;
+  knockDecayTimer: number;
+}
+
+/** 普通敌人默认控制状态：无递减、无免控窗、最低移速 10%、击退不衰减。 */
+export function defaultControlState(): EnemyControlState {
+  return {
+    tier: null, hardDurationMul: 1, hardDurationCap: Infinity, immuneSec: 0, immuneTimer: 0,
+    minSpeedFactor: 0.1, knockbackMul: 1, ccStreak: 0, ccDecayTimer: 0,
+    slowSources: new Map(), knockStreak: 0, knockDecayTimer: 0,
+  };
+}
+
 export interface RuntimeEnemy {
   id: number;
   defId: string;
@@ -56,6 +89,8 @@ export interface RuntimeEnemy {
   slowFactor: number;
   /** 飞雪减速剩余时长，到期恢复 slowFactor。 */
   slowTimer: number;
+  /** 首领控制抗性与边际递减状态。 */
+  control: EnemyControlState;
   /** 清净：全元素抗性降低比例与剩余时长。 */
   allResDown: number;
   allResTimer: number;
@@ -162,6 +197,8 @@ export interface PendingSpawn {
   talents: string[];
   /** 首领档位；普通敌人省略。 */
   bossTier?: 'mini' | 'major';
+  /** 控制免疫档位；剧情最终波与错峰额外大首领用此字段标记。 */
+  controlTier?: 'mini' | 'major';
   /** 精英槽位标记；普通敌人省略。 */
   elite?: boolean;
   /** 覆盖默认护盾比例（maxHp × 0.5）。 */

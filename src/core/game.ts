@@ -387,7 +387,7 @@ export class GameCore implements TowerState, SignFlowState, DebugHost {
     const enemy = buildRuntimeEnemy(spawn, {
       catalog: this.catalog, registry: this.registry,
       stats: this.compiler.stats, paths, rng: this.rng, nextId: this.nextId,
-      rules: this.rules,
+      rules: this.rules, wave: this.wave,
     });
     if (!enemy) return;
     this.enemies.push(enemy);

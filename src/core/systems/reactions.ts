@@ -1,6 +1,7 @@
 import type { Catalog } from '../../data/schema';
 import { DEFAULT_VARIANT_RULES, type VariantRules } from '../variant';
 import type { AggregateStats, GameEvent, RuntimeEnemy } from '../types';
+import { applyHardControl } from './control';
 
 export interface ReactionOutcome {
   reactionId?: string;
@@ -12,10 +13,14 @@ export interface ReactionOutcome {
 
 /** 元素反应注册表解析器：新增反应只需改 reactions.json 与此处 handler 映射。 */
 export class ReactionSystem {
+  private readonly control;
+
   constructor(
     private readonly catalog: Catalog,
     private readonly rules: VariantRules = DEFAULT_VARIANT_RULES,
-  ) {}
+  ) {
+    this.control = catalog.progression['endlessMode预留'].controlResist;
+  }
 
   /** 解析附着元素与已有元素是否触发反应；纯伤害变体下直接返回无反应、无附着。 */
   resolve(
@@ -39,7 +44,7 @@ export class ReactionSystem {
       const ratio = (r.ratio ?? 0) + (extra?.ratioAdd ?? 0);
       const bonusDamage = baseDamage * (ratio + (extra?.bonusDamage ?? 0));
 
-      if (r.type === 'control') enemy.frozenTimer = Math.max(enemy.frozenTimer, r.duration ?? 2);
+      if (r.type === 'control') applyHardControl(enemy, 'freeze', r.duration ?? 2, this.control);
       if (r.type === 'debuff' || r.id === 'superconduct') {
         enemy.physResistDown = Math.max(enemy.physResistDown, (r.physResistDown ?? 0.4) + (extra?.ratioAdd ?? 0));
         enemy.physResistTimer = Math.max(enemy.physResistTimer, r.duration ?? 12);

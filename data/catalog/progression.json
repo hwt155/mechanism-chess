@@ -101,6 +101,32 @@
       "killRecovery": { "mini": 1, "major": 2 },
       "leakDamage": { "mini": 1, "major": 2 }
     },
+    "controlResist": {
+      "tiers": {
+        "mini": { "hardDurationMul": 0.60, "hardDurationCap": 1.2, "immuneSec": 1.5, "minSpeedFactor": 0.45, "knockbackMul": 0.50 },
+        "major": { "hardDurationMul": 0.35, "hardDurationCap": 0.8, "immuneSec": 2.5, "minSpeedFactor": 0.65, "knockbackMul": 0.25 }
+      },
+      "diminishing": {
+        "hardSteps": [1, 0.65, 0.4, 0.25, 0.15],
+        "decaySec": 3,
+        "minHardDuration": 0.2,
+        "slowRepeatFactor": 0.5,
+        "knockbackRepeatFactor": 0.5,
+        "knockbackRepeatSec": 2
+      },
+      "majorWaveTiers": [
+        { "fromWave": 1, "hardDurationMul": 0.35, "immuneSec": 2.5, "minSpeedFactor": 0.65 },
+        { "fromWave": 16, "hardDurationMul": 0.25, "immuneSec": 3.0, "minSpeedFactor": 0.70 },
+        { "fromWave": 31, "hardDurationMul": 0.15, "immuneSec": 3.0, "minSpeedFactor": 0.75 }
+      ],
+      "multiBoss": {
+        "startWave": 40,
+        "extraEvery": 20,
+        "maxCount": 3,
+        "staggerSec": 4,
+        "extraControlTier": "mini"
+      }
+    },
     "softCaps": {
       "towerAtkLevel": { "diminishAfter": 20, "diminishFactor": 0.85 },
       "signStacks": { "diminishAfter": 10, "diminishFactor": 0.80 },

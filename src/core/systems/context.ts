@@ -43,6 +43,7 @@ export function createCombatContext(host: CombatHost): CombatContext {
     cellPx: host.catalog.maps.meta.grid!.cellPx,
     focusEnemyId: host.focusEnemyId,
     rules: host.rules,
+    control: host.catalog.progression['endlessMode预留'].controlResist,
     emit: host.emit.bind(host),
     onKill: (e) => host.onKill(e),
     onLeak: (e) => host.onLeak(e),

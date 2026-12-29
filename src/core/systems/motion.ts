@@ -1,5 +1,6 @@
 import type { RuntimeEnemy } from '../types';
 import type { CombatContext } from './combat';
+import { tickControl } from './control';
 
 /** 缓存像素化路径点，避免每帧重复按格坐标换算。 */
 const pixelPathCache = new WeakMap<number[][][], Array<Array<readonly [number, number]>>>();
@@ -75,10 +76,7 @@ export function updateEnemies(dt: number, ctx: CombatContext): void {
       if (remain - dt <= 0) e.auras.delete(el);
       else e.auras.set(el, remain - dt);
     }
-    if (e.slowTimer > 0) {
-      e.slowTimer -= dt;
-      if (e.slowTimer <= 0) e.slowFactor = 1;
-    }
+    tickControl(e, dt, ctx.control);
     if (e.allResTimer > 0) {
       e.allResTimer -= dt;
       if (e.allResTimer <= 0) e.allResDown = 0;
@@ -128,10 +126,7 @@ export function updateEnemies(dt: number, ctx: CombatContext): void {
     }
     if (!e.alive) continue;
 
-    const frozen = e.frozenTimer > 0 || e.bindTimer > 0;
-    if (e.frozenTimer > 0) e.frozenTimer -= dt;
-    if (e.bindTimer > 0) e.bindTimer -= dt;
-    if (frozen) continue;
+    if (e.frozenTimer > 0 || e.bindTimer > 0) continue;
 
     const speed = e.speed * Math.max(0.1, e.slowFactor);
     const move = speed * dt;

@@ -1,4 +1,6 @@
-import type { EndlessBossConfig, EndlessCurve, EndlessEliteConfig, StageEntry } from '../../data/schema';
+import type {
+  ControlResistConfig, EndlessBossConfig, EndlessCurve, EndlessEliteConfig, StageEntry,
+} from '../../data/schema';
 import type { PendingSpawn } from '../types';
 import type { Registry } from '../registry';
 
@@ -48,6 +50,13 @@ export function endlessBossTier(wave: number, cfg: EndlessBossConfig): 'mini' | 
   if (wave % cfg.majorEvery === 0) return 'major';
   if (wave % cfg.miniEvery === 0) return 'mini';
   return null;
+}
+
+/** 无限模式大首领数量：起始波后错峰增加，最多 maxCount 只，取代单个无限增强。 */
+export function endlessBossCount(wave: number, cfg: ControlResistConfig): number {
+  const m = cfg.multiBoss;
+  if (wave < m.startWave) return 1;
+  return Math.min(m.maxCount, 2 + Math.floor((wave - m.startWave) / m.extraEvery));
 }
 
 /** 二档精英出现概率：heavyStart 前为 0，之后线性递增至 heavyCap。 */
@@ -143,6 +152,7 @@ export class WaveSystem {
             pathIndex: bossIds.length > 1 ? bossIds.indexOf(bossId) % this.pathCount(stage) : 0,
             hpMul,
             talents,
+            controlTier: 'major',
           });
         }
       }
@@ -190,19 +200,26 @@ export class WaveSystem {
     const tier = endlessBossTier(wave, boss);
     if (tier && rng() < boss.chance) {
       const pool = tier === 'major' ? boss.majorPool : boss.miniPool;
-      const bossId = pool[Math.floor(rng() * pool.length)];
-      const def = this.registry.enemyById.get(bossId);
-      const hasShield = def?.shield != null;
-      spawns.push({
-        at: ats[ats.length - 1] * boss.spawnPhase + 0.8,
-        enemyId: bossId,
-        pathIndex: Math.floor(rng() * this.pathCount(stage)),
-        hpMul: bossHpMul,
-        talents: endlessBossAugments(wave, hasShield, boss, rng),
-        bossTier: tier,
-        shieldRatio: boss.shieldRatio[tier],
-        leakDamage: boss.leakDamage[tier],
-      });
+      const count = tier === 'major' ? endlessBossCount(wave, cfg.controlResist) : 1;
+      const baseAt = ats[ats.length - 1] * boss.spawnPhase + 0.8;
+      const basePath = Math.floor(rng() * this.pathCount(stage));
+      const paths = this.pathCount(stage);
+      for (let i = 0; i < count; i++) {
+        const bossId = pool[Math.floor(rng() * pool.length)];
+        const def = this.registry.enemyById.get(bossId);
+        const hasShield = def?.shield != null;
+        spawns.push({
+          at: baseAt + i * cfg.controlResist.multiBoss.staggerSec,
+          enemyId: bossId,
+          pathIndex: (basePath + i) % paths,
+          hpMul: bossHpMul,
+          talents: endlessBossAugments(wave, hasShield, boss, rng),
+          bossTier: tier,
+          controlTier: i === 0 ? tier : cfg.controlResist.multiBoss.extraControlTier,
+          shieldRatio: boss.shieldRatio[tier],
+          leakDamage: boss.leakDamage[tier],
+        });
+      }
     }
     void params.level;
     return spawns.sort((a, b) => a.at - b.at);

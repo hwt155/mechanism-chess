@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { Graphics } from 'pixi.js';
-import type { RuntimeEnemy } from '../core/types';
+import { defaultControlState, type RuntimeEnemy } from '../core/types';
 import { drawEnemyBody } from './enemyShapes';
 
 interface PathCommand { action: string; data: unknown[] }
@@ -13,6 +13,7 @@ function graphicsOf(
     speed: 40, radius: 14, shield, points: 25, signExp: 10, boss: false, bossTier: null, elite: false,
     pathIndex: 0, segT: 0, progress: 0, x: 200, y: 150,
     auras: new Map(), frozenTimer: 0, bindTimer: 0, slowFactor: 1, slowTimer: 0,
+    control: defaultControlState(),
     allResDown: 0, allResTimer: 0, anemoResStacks: 0, anemoResTimer: 0, fieldDots: [],
     physResistDown: 0, physResistTimer: 0, dotTimer: 0, dotInterval: 0.5,
     dotDps: 0, dotElement: '', healTimer: 0, healRatio: 0, regenPerSec: 0,

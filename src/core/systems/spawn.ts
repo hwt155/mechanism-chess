@@ -2,6 +2,7 @@ import type { Catalog } from '../../data/schema';
 import type { Registry } from '../registry';
 import type { VariantRules } from '../variant';
 import type { AggregateStats, RuntimeEnemy } from '../types';
+import { buildControlState } from './control';
 
 export interface SpawnRequest {
   enemyId: string;
@@ -10,6 +11,8 @@ export interface SpawnRequest {
   talents: string[];
   /** 首领档位；普通敌人省略。 */
   bossTier?: 'mini' | 'major';
+  /** 控制免疫档位；剧情最终波 BOSS 用此字段标记，不影响体型与结算。 */
+  controlTier?: 'mini' | 'major';
   /** 精英槽位标记；普通敌人省略。 */
   elite?: boolean;
   /** 覆盖默认护盾比例（maxHp × 0.5）。 */
@@ -26,6 +29,8 @@ export interface SpawnContext {
   rng: () => number;
   nextId: () => number;
   rules: VariantRules;
+  /** 当前波次，用于推导首领控制免疫档。 */
+  wave: number;
 }
 
 /** 汇总敌人天赋修正（生命、移速、防御、护盾、回复与漏怪伤害）。 */
@@ -75,6 +80,11 @@ export function buildRuntimeEnemy(spawn: SpawnRequest, ctx: SpawnContext): Runti
     visualOf: def.visualOf, pathIndex, segT: 0, progress: 0,
     x: c * cell + cell / 2, y: r * cell + cell / 2,
     auras: new Map(), frozenTimer: 0, bindTimer: 0, slowFactor: 1, slowTimer: 0,
+    control: buildControlState(
+      spawn.controlTier ?? spawn.bossTier ?? null,
+      ctx.wave,
+      ctx.catalog.progression['endlessMode预留'].controlResist,
+    ),
     allResDown: 0, allResTimer: 0, anemoResStacks: 0, anemoResTimer: 0, fieldDots: [],
     physResistDown: 0, physResistTimer: 0, dotTimer: 0, dotInterval: 0.5,
     dotDps: 0, dotElement: '', healTimer: 0, healRatio: def.talent === 'healAura' ? (def.healRatio ?? 0.2) : 0,

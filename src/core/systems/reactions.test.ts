@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { catalog } from '../../data/catalog';
-import type { AggregateStats, RuntimeEnemy } from '../types';
+import { defaultControlState, type AggregateStats, type RuntimeEnemy } from '../types';
 import { DEFAULT_VARIANT_RULES, FULL_RULES } from '../variant';
 import { ReactionSystem } from './reactions';
 import { CombatSystem } from './combat';
@@ -26,6 +26,7 @@ function enemy(aura?: string, shield?: string): RuntimeEnemy {
     speed: 40, radius: 11, shield: shield ? { element: shield, hp: 5000, maxHp: 5000 } : null,
     points: 25, signExp: 10, boss: false, bossTier: null, elite: false, pathIndex: 0, segT: 0, progress: 0, x: 100, y: 100,
     auras: new Map(aura ? [[aura, 8]] : []), frozenTimer: 0, bindTimer: 0, slowFactor: 1, slowTimer: 0,
+    control: defaultControlState(),
     allResDown: 0, allResTimer: 0, anemoResStacks: 0, anemoResTimer: 0, fieldDots: [],
     physResistDown: 0, physResistTimer: 0, dotTimer: 0, dotInterval: 0.5, dotDps: 0,
     dotElement: '', healTimer: 0, healRatio: 0, regenPerSec: 0, defAdd: 0,
@@ -76,7 +77,7 @@ describe('护盾克制（完整玩法开关开启）', () => {
     const ctx = {
       enemies: [weak, strong], towers: [], projectiles: [], effects: [],
       stats: emptyStats(), paths: [[[0, 5], [19, 5]]], cellPx: 40, focusEnemyId: null,
-      rules: FULL_RULES,
+      rules: FULL_RULES, control: catalog.progression['endlessMode预留'].controlResist,
       emit: () => {}, onKill: () => { kills++; }, onLeak: () => {}, nextId: (() => { let i = 1; return () => i++; })(),
     };
     combat.damage(strong, 1000, 'physical', ctx);
@@ -106,7 +107,7 @@ describe('纯伤害变体开关关闭', () => {
     const ctx = {
       enemies: [e], towers: [], projectiles: [], effects: [],
       stats: emptyStats(), paths: [[[0, 5], [19, 5]]], cellPx: 40, focusEnemyId: null,
-      rules: DEFAULT_VARIANT_RULES,
+      rules: DEFAULT_VARIANT_RULES, control: catalog.progression['endlessMode预留'].controlResist,
       emit: () => {}, onKill: () => {}, onLeak: () => {}, nextId: (() => { let i = 1; return () => i++; })(),
     };
     combat.damage(e, 1000, 'hydro', ctx);
@@ -119,7 +120,7 @@ describe('纯伤害变体开关关闭', () => {
     const ctx = {
       enemies: [enemy()], towers: [], projectiles: [], effects: [],
       stats: emptyStats(), paths: [[[0, 5], [19, 5]]], cellPx: 40, focusEnemyId: null,
-      rules: DEFAULT_VARIANT_RULES,
+      rules: DEFAULT_VARIANT_RULES, control: catalog.progression['endlessMode预留'].controlResist,
       emit: () => {}, onKill: () => {}, onLeak: () => {}, nextId: (() => { let i = 1; return () => i++; })(),
     };
     expect(combat.castSkill('hydro', 100, 100, 100, ctx)).toBe(-1);

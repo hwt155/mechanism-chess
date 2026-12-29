@@ -142,6 +142,15 @@ export function drawEnemy(
     g.circle(e.x, e.y, r + (major ? 11 : 8))
       .stroke({ width: major ? 3 : 2, color: major ? 0xffb347 : 0xffd166, alpha: 0.92 });
   }
+  // 免控窗：琥珀色韧性弧随剩余时长收窄，提示首领正在抵抗连续控制
+  if (e.control.immuneTimer > 0 && e.control.immuneSec > 0) {
+    const ratio = Math.min(1, e.control.immuneTimer / e.control.immuneSec);
+    const rr = r + (e.bossTier === 'major' ? 15 : 12);
+    const a = -Math.PI / 2;
+    g.moveTo(e.x + Math.cos(a) * rr, e.y + Math.sin(a) * rr)
+      .arc(e.x, e.y, rr, a, a + Math.PI * 2 * ratio)
+      .stroke({ width: 2.4, color: 0xffb74d, alpha: 0.9 });
+  }
   if (e.shield && e.shield.hp > 0) {
     const sc = ELEMENT_COLOR[e.shield.element] ?? 0xffd166;
     const ratio = Math.max(0, e.shield.hp / e.shield.maxHp);
@@ -176,6 +185,11 @@ export function drawEnemy(
   if (tier) {
     ctx.text(tier === 'major' ? '大首领' : '小首领', e.x, barY - 20, {
       size: 10, fill: tier === 'major' ? 0xffd166 : 0xfff0c4, stroke: 0x4a3119, strokeWidth: 2,
+    });
+  }
+  if (e.control.immuneTimer > 0) {
+    ctx.text('韧性', e.x, barY - (tier ? 32 : 14), {
+      size: 9, fill: 0xffc861, stroke: 0x4a3119, strokeWidth: 2,
     });
   }
 
@@ -222,6 +236,15 @@ export function drawEnemy(
     bg.moveTo(e.x - r - 9, e.y - r - 4).lineTo(e.x + r + 9, e.y + r + 4)
       .stroke({ width: 1.5, color: 0xc4a2ff, alpha: 0.8 });
     ctx.enemyLayer.addChild(bg);
+  }
+  if (e.control.tier && e.control.ccStreak > 0 && (e.frozenTimer > 0 || e.bindTimer > 0)) {
+    const dots = Math.min(4, e.control.ccStreak);
+    const cg = ctx.acquire();
+    for (let k = 0; k < dots; k++) {
+      const ax = e.x + (k - (dots - 1) / 2) * 7;
+      cg.circle(ax, e.y + r + 18, 2.4).fill({ color: 0xffd166, alpha: 0.95 });
+    }
+    ctx.enemyLayer.addChild(cg);
   }
   views.set(e.id, g);
 }

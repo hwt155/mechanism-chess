@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { Container, Graphics } from 'pixi.js';
-import type { RuntimeEnemy } from '../core/types';
+import { defaultControlState, type RuntimeEnemy } from '../core/types';
 import type { Catalog } from '../data/schema';
 import { catalog } from '../data/catalog';
 import {
@@ -13,6 +13,7 @@ function enemy(overrides: Partial<RuntimeEnemy> = {}): RuntimeEnemy {
     speed: 42, radius: 14, shield: null, points: 25, signExp: 10, boss: false, bossTier: null, elite: false,
     pathIndex: 0, segT: 0, progress: 0, x: 200, y: 150,
     auras: new Map(), frozenTimer: 0, bindTimer: 0, slowFactor: 1, slowTimer: 0,
+    control: defaultControlState(),
     allResDown: 0, allResTimer: 0, anemoResStacks: 0, anemoResTimer: 0, fieldDots: [],
     physResistDown: 0, physResistTimer: 0, dotTimer: 0, dotInterval: 0.5,
     dotDps: 0, dotElement: '', healTimer: 0, healRatio: 0, regenPerSec: 0,

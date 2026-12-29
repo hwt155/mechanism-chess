@@ -1,6 +1,6 @@
 import { Graphics } from 'pixi.js';
 import type { EnemyEntry } from '../data/schema';
-import type { RuntimeEnemy } from '../core/types';
+import { defaultControlState, type RuntimeEnemy } from '../core/types';
 import { ELEMENT_COLOR } from './palette';
 
 /**
@@ -561,6 +561,7 @@ export function drawEnemyPreview(g: Graphics, def: EnemyEntry, radius = 36, fram
     bossTier: def.bossTier ?? null, elite: false, visualOf: def.visualOf,
     pathIndex: 0, segT: 0, progress: 0, x: 60, y: 60,
     auras: new Map(), frozenTimer: 0, bindTimer: 0, slowFactor: 1, slowTimer: 0,
+    control: defaultControlState(),
     allResDown: 0, allResTimer: 0, anemoResStacks: 0, anemoResTimer: 0,
     fieldDots: [], physResistDown: 0, physResistTimer: 0,
     dotTimer: 0, dotInterval: 0.5, dotDps: 0, dotElement: '',

@@ -1,0 +1,164 @@
+import type { ControlResistConfig, ControlTierProfile } from '../../data/schema';
+import { defaultControlState, type EnemyControlState, type RuntimeEnemy } from '../types';
+
+/** 硬控类型：冻结反应与绊缚/禁锢共享同一递减与免控窗。 */
+export type HardControlKind = 'freeze' | 'bind';
+
+/**
+ * 按首领档位与波次构建控制抗性状态。
+ * 普通敌人返回 defaultControlState()，不启用递减；mini 档固定，major 档随波次增强并封顶。
+ */
+export function buildControlState(
+  tier: 'mini' | 'major' | null,
+  wave: number,
+  cfg: ControlResistConfig,
+): EnemyControlState {
+  if (!tier) return defaultControlState();
+  const base: ControlTierProfile = cfg.tiers[tier];
+  let hardDurationMul = base.hardDurationMul;
+  let immuneSec = base.immuneSec;
+  let minSpeedFactor = base.minSpeedFactor;
+  if (tier === 'major') {
+    const tierCfg = cfg.majorWaveTiers
+      .filter((item) => wave >= item.fromWave)
+      .at(-1);
+    if (tierCfg) {
+      hardDurationMul = tierCfg.hardDurationMul;
+      immuneSec = tierCfg.immuneSec;
+      minSpeedFactor = tierCfg.minSpeedFactor;
+    }
+  }
+  const hardDurationCap = Math.max(
+    cfg.diminishing.minHardDuration,
+    base.hardDurationCap * (hardDurationMul / base.hardDurationMul),
+  );
+  return {
+    tier,
+    hardDurationMul,
+    hardDurationCap,
+    immuneSec,
+    immuneTimer: 0,
+    minSpeedFactor,
+    knockbackMul: base.knockbackMul,
+    ccStreak: 0,
+    ccDecayTimer: 0,
+    slowSources: new Map(),
+    knockStreak: 0,
+    knockDecayTimer: 0,
+  };
+}
+
+/**
+ * 施加冻结/禁锢并按连续受控次数递减，返回实际生效时长（0 表示处于免控窗被免疫）。
+ * 硬控结束后由 tickControl() 开启免控窗，避免免疫窗在控制期间被消耗。
+ */
+export function applyHardControl(
+  e: RuntimeEnemy, kind: HardControlKind, baseDuration: number, cfg: ControlResistConfig,
+): number {
+  const c = e.control;
+  if (c.tier === null) {
+    if (kind === 'freeze') e.frozenTimer = Math.max(e.frozenTimer, baseDuration);
+    else e.bindTimer = Math.max(e.bindTimer, baseDuration);
+    return baseDuration;
+  }
+  if (c.immuneTimer > 0) return 0;
+  const steps = cfg.diminishing.hardSteps;
+  const step = steps[Math.min(c.ccStreak, steps.length - 1)] ?? 1;
+  const raw = baseDuration * c.hardDurationMul * step;
+  const duration = Math.max(cfg.diminishing.minHardDuration, Math.min(c.hardDurationCap, raw));
+  if (kind === 'freeze') e.frozenTimer = Math.max(e.frozenTimer, duration);
+  else e.bindTimer = Math.max(e.bindTimer, duration);
+  c.ccStreak = Math.min(c.ccStreak + 1, steps.length - 1);
+  c.ccDecayTimer = cfg.diminishing.decaySec;
+  return duration;
+}
+
+/**
+ * 按减速来源类型幂等登记并结算首领减速：多源取最强后按来源数边际递减，且有最低移速下限。
+ * 普通敌人沿用取最强减速叠加的原逻辑，避免改变杂兵手感。
+ */
+export function applySlow(
+  e: RuntimeEnemy, slowAmount: number, kind: string, duration: number, cfg: ControlResistConfig,
+): number {
+  const c = e.control;
+  if (c.tier === null) {
+    e.slowFactor = Math.min(e.slowFactor, Math.max(0.1, 1 - slowAmount));
+    e.slowTimer = Math.max(e.slowTimer, duration);
+    return e.slowFactor;
+  }
+  c.slowSources.set(kind, { slow: Math.max(0, Math.min(1, slowAmount)), timer: duration });
+  return recomputeSlow(e, cfg);
+}
+
+/** 重算首领减速系数与兼容字段 slowTimer。 */
+export function recomputeSlow(e: RuntimeEnemy, cfg: ControlResistConfig): number {
+  const c = e.control;
+  const sources = [...c.slowSources.values()].sort((a, b) => b.slow - a.slow);
+  if (sources.length === 0) {
+    e.slowFactor = 1;
+    e.slowTimer = 0;
+    return 1;
+  }
+  const effective = sources[0].slow
+    * Math.pow(cfg.diminishing.slowRepeatFactor, sources.length - 1);
+  e.slowFactor = Math.max(c.minSpeedFactor, Math.min(1, 1 - effective));
+  e.slowTimer = Math.max(...sources.map((s) => s.timer));
+  return e.slowFactor;
+}
+
+/** 结算击退距离（不含路径推进）；首领档按免疫档与连续击退次数衰减。 */
+export function applyKnockback(e: RuntimeEnemy, dist: number, cfg: ControlResistConfig): number {
+  const c = e.control;
+  if (c.tier === null) return e.boss ? dist * 0.5 : dist;
+  const decay = Math.pow(cfg.diminishing.knockbackRepeatFactor, c.knockStreak);
+  c.knockStreak += 1;
+  c.knockDecayTimer = cfg.diminishing.knockbackRepeatSec;
+  return dist * c.knockbackMul * decay;
+}
+
+/**
+ * 每帧推进控制状态：免控窗、硬控递减逐层恢复、减速源到期与击退衰减。
+ * 由 motion.ts 在移动判定前调用，保证冻结/禁锢结束瞬间立即开启免控窗。
+ */
+export function tickControl(e: RuntimeEnemy, dt: number, cfg: ControlResistConfig): void {
+  const c = e.control;
+  if (c.tier === null) {
+    if (e.slowTimer > 0) {
+      e.slowTimer = Math.max(0, e.slowTimer - dt);
+      if (e.slowTimer <= 0) e.slowFactor = 1;
+    }
+    return;
+  }
+  const wasHardControlled = e.frozenTimer > 0 || e.bindTimer > 0;
+  if (e.frozenTimer > 0) e.frozenTimer = Math.max(0, e.frozenTimer - dt);
+  if (e.bindTimer > 0) e.bindTimer = Math.max(0, e.bindTimer - dt);
+  if (c.immuneTimer > 0) c.immuneTimer = Math.max(0, c.immuneTimer - dt);
+
+  if (wasHardControlled && e.frozenTimer <= 0 && e.bindTimer <= 0) {
+    // 硬控刚结束：进入免控窗，禁止立即续杯；递减层数保留至逐步回落。
+    c.immuneTimer = c.immuneSec;
+    c.ccDecayTimer = cfg.diminishing.decaySec;
+  } else if (c.ccStreak > 0 && c.immuneTimer <= 0 && e.frozenTimer <= 0 && e.bindTimer <= 0) {
+    c.ccDecayTimer -= dt;
+    if (c.ccDecayTimer <= 0) {
+      c.ccStreak = Math.max(0, c.ccStreak - 1);
+      c.ccDecayTimer = cfg.diminishing.decaySec;
+    }
+  }
+  let changed = false;
+  for (const [kind, src] of c.slowSources) {
+    src.timer -= dt;
+    if (src.timer <= 0) {
+      c.slowSources.delete(kind);
+      changed = true;
+    }
+  }
+  if (changed) recomputeSlow(e, cfg);
+  if (c.knockStreak > 0) {
+    c.knockDecayTimer -= dt;
+    if (c.knockDecayTimer <= 0) {
+      c.knockStreak = 0;
+      c.knockDecayTimer = 0;
+    }
+  }
+}

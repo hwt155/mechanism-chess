@@ -255,12 +255,52 @@ export interface EndlessBossConfig {
   leakDamage: { mini: number; major: number };
 }
 
+/** 首领控制免疫档参数（硬控倍率、单次上限、免控窗、最低移速、击退倍率）。 */
+export interface ControlTierProfile {
+  hardDurationMul: number;
+  hardDurationCap: number;
+  immuneSec: number;
+  minSpeedFactor: number;
+  knockbackMul: number;
+}
+
+/** 随波次增强并封顶的大首领免疫档里程碑。 */
+export interface ControlWaveTier {
+  fromWave: number;
+  hardDurationMul: number;
+  immuneSec: number;
+  minSpeedFactor: number;
+}
+
+/** 首领控制抗性与边际递减配置。 */
+export interface ControlResistConfig {
+  tiers: { mini: ControlTierProfile; major: ControlTierProfile };
+  diminishing: {
+    hardSteps: number[];
+    decaySec: number;
+    minHardDuration: number;
+    slowRepeatFactor: number;
+    knockbackRepeatFactor: number;
+    knockbackRepeatSec: number;
+  };
+  majorWaveTiers: ControlWaveTier[];
+  multiBoss: {
+    startWave: number;
+    extraEvery: number;
+    maxCount: number;
+    staggerSec: number;
+    /** 额外错峰大首领的控制免疫档，默认 mini 以保留控制流窗口。 */
+    extraControlTier: 'mini' | 'major';
+  };
+}
+
 export interface EndlessConfig {
   enabled: boolean;
   waveFormula: string;
   curve: EndlessCurve;
   elite: EndlessEliteConfig;
   boss: EndlessBossConfig;
+  controlResist: ControlResistConfig;
   softCaps: {
     towerAtkLevel: { diminishAfter: number; diminishFactor: number };
     signStacks: { diminishAfter: number; diminishFactor: number };

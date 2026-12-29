@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { catalog } from '../../data/catalog';
 import { GameCore, type SaveStore } from '../game';
-import type { RuntimeEnemy } from '../types';
+import { defaultControlState, type RuntimeEnemy } from '../types';
 import { pickEnemyAt, selectSecondaryTarget, selectTarget } from './targeting';
 
 function store(): SaveStore {
@@ -15,6 +15,7 @@ function fakeEnemy(id: number, hp: number, progress: number, x = 0, y = 0): Runt
     speed: 40, radius: 11, shield: null, points: 25, signExp: 10, boss: false, bossTier: null, elite: false,
     pathIndex: 0, segT: 0, progress, x, y,
     auras: new Map(), frozenTimer: 0, bindTimer: 0, slowFactor: 1, slowTimer: 0,
+    control: defaultControlState(),
     allResDown: 0, allResTimer: 0, anemoResStacks: 0, anemoResTimer: 0, fieldDots: [],
     physResistDown: 0, physResistTimer: 0, dotTimer: 0, dotInterval: 0.5,
     dotDps: 0, dotElement: '', healTimer: 0, healRatio: 0, regenPerSec: 0,
