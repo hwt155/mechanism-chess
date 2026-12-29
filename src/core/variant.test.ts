@@ -144,4 +144,24 @@ describe('纯伤害玩法变体（开关式关闭）', () => {
     expect(FULL_RULES.enableReactions).toBe(true);
     expect(DEFAULT_VARIANT_RULES.enableReactions).toBe(false);
   });
+
+  it('SignFlow 抽签随元素总开关即时纳入/过滤反应签', () => {
+    const g = newGame();
+    g.level = 10;
+    const reactionIds = new Set(catalog.signs.signs
+      .filter((s) => s.target === 'reaction').map((s) => s.id));
+    const draw = () => {
+      const seen = new Set<string>();
+      for (let i = 0; i < 300; i++) {
+        g.enterSignPhase();
+        for (const c of g.signChoices) seen.add(c.sign.id);
+      }
+      return seen;
+    };
+    expect([...draw()].filter((id) => reactionIds.has(id))).toEqual([]);
+    g.setRules(rulesForElements(true));
+    expect([...draw()].filter((id) => reactionIds.has(id)).length).toBeGreaterThan(0);
+    g.setRules(rulesForElements(false));
+    expect([...draw()].filter((id) => reactionIds.has(id))).toEqual([]);
+  });
 });

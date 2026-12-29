@@ -1,5 +1,6 @@
 import type { Catalog, SignEntry } from '../data/schema';
 import type { Registry } from './registry';
+import type { VariantRules } from './variant';
 import type {
   AggregateStats, GameEvent, GamePhase, GameStats, RuntimeTower, SignChoice,
 } from './types';
@@ -10,6 +11,8 @@ import { displaySignName } from './systems/labels';
 export interface SignFlowState {
   catalog: Catalog;
   registry: Registry;
+  /** 当前生效变体规则（与 GameCore / SignSystem 共享引用，切换元素玩法即时生效）。 */
+  rules: VariantRules;
   phase: GamePhase;
   level: number;
   points: number;
@@ -45,7 +48,7 @@ export class SignFlow {
   private readonly signs: SignSystem;
 
   constructor(private readonly ctx: SignFlowState) {
-    this.signs = new SignSystem(ctx.registry);
+    this.signs = new SignSystem(ctx.registry, ctx.rules);
   }
 
   /** 根据当前灵签加成与等级生成一批候选签，并进入 sign 阶段。 */
