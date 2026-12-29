@@ -163,7 +163,8 @@ try {
   assert(topLayout.pauseLeft - topLayout.speedLeft >= 40, '倍速与暂停按钮保持间距');
   assert(await page.evaluate(() => window.JQ.renderer.overlayLayer.children.some(
     (c) => typeof c.text === 'string' && c.text.includes('/'))), '地图终点绘制完整值血量与数值');
-  assert(await page.isVisible('#btn-round'), '右下角显示大号「开始本轮」按钮');
+  assert(await page.isVisible('#btn-round'), '第一轮准备显示大号「开始游戏」按钮');
+  assert((await page.textContent('#btn-round')).includes('开始游戏'), '按钮文案为「开始游戏」');
 
   console.log('4. 点击安置点选棋子、仅铲除气泡、暂停/设置/图鉴/倍速');
   const padPoint = await page.evaluate(() => {
@@ -274,8 +275,11 @@ try {
 
   await page.click('#btn-pause');
   assert((await page.textContent('#modal h2')) === '暂停', '右上角暂停按钮打开暂停弹窗');
-  for (const id of ['#pause-resume', '#pause-info', '#pause-codex', '#pause-settings', '#pause-debug', '#pause-restart', '#pause-exit']) {
+  for (const id of ['#pause-restart', '#pause-codex', '#pause-settings', '#pause-exit']) {
     assert((await page.locator(id).count()) === 1, `暂停弹窗包含入口 ${id}`);
+  }
+  for (const id of ['#pause-resume', '#pause-info', '#pause-debug']) {
+    assert((await page.locator(id).count()) === 0, `暂停弹窗已移除入口 ${id}`);
   }
   const pauseTitleCentered = await page.evaluate(() => {
     const box = document.querySelector('.pause-box').getBoundingClientRect();
@@ -284,12 +288,12 @@ try {
   });
   assert(pauseTitleCentered, '暂停标题在弹窗内水平居中');
   const restartRow = await page.evaluate(() => {
-    const resume = document.getElementById('pause-resume').getBoundingClientRect();
     const restart = document.getElementById('pause-restart').getBoundingClientRect();
+    const codex = document.getElementById('pause-codex').getBoundingClientRect();
     const actions = document.querySelector('.pause-actions').getBoundingClientRect();
-    return restart.top >= resume.bottom - 1 && Math.abs(restart.width - actions.width) < 2;
+    return codex.top >= restart.bottom - 1 && Math.abs(restart.width - actions.width) < 2;
   });
-  assert(restartRow, '重新开始紧接继续下方并独占一行');
+  assert(restartRow, '重新开始独占首行');
   const exitVisible = await page.evaluate(() => {
     const box = document.querySelector('.modal-box').getBoundingClientRect();
     const exit = document.getElementById('pause-exit').getBoundingClientRect();
@@ -345,14 +349,25 @@ try {
   assert(fxAlpha.value === '40%' && Math.abs(fxAlpha.alpha - 0.4) < 0.001,
     '滑动战斗特效透明度实时更新右侧数值与特效层透明度');
   await page.locator('#fx-alpha-range').fill('100');
+  assert((await page.textContent('#auto-start-value')) === '5s'
+    && (await page.locator('#auto-start-range').getAttribute('min')) === '3'
+    && (await page.locator('#auto-start-range').getAttribute('max')) === '30',
+  '自动开始下一波时间默认 5s，范围 3~30s');
+  await page.locator('#auto-start-range').fill('12');
+  assert((await page.textContent('#auto-start-value')) === '12s'
+    && (await page.evaluate(() => window.JQ.game.autoStartDelay)) === 12
+    && (await page.evaluate(() => localStorage.getItem('jgqt_auto_start_delay_v1'))) === '12',
+  '调整自动开始下一波时间即时生效并持久化');
+  await page.locator('#auto-start-range').fill('5');
   await page.click('#show-hp-toggle');
   await page.click('#show-hp-toggle');
   await page.click('#modal', { position: { x: 10, y: 10 } });
   assert((await page.textContent('#modal h2')) === '暂停', '点击遮罩可关闭设置弹窗');
-  await page.click('#pause-info');
-  assert((await page.textContent('#modal h2')) === '对局信息', '可查看对局信息');
+  await page.click('#pause-settings');
+  await page.click('[data-settings-tab="info"]');
+  assert((await page.textContent('#settings-pane-info .settings-pane-title')) === '对局信息', '设置内可查看对局信息');
   await page.click('#modal-close');
-  assert(await page.isHidden('#modal'), '对局信息弹窗无底部返回按钮，右上角关闭直接回到对局');
+  assert((await page.textContent('#modal h2')) === '暂停', '关闭设置弹窗返回暂停菜单');
   await page.click('#btn-pause');
   await page.click('#pause-restart');
   assert((await page.textContent('#modal h2')) === '重新开始', '点击重新开始弹出确认弹窗');
@@ -490,6 +505,8 @@ try {
   assert(await page.evaluate(() => window.JQ.game.effects.length === 0),
     '波次结束后残留飘字与特效已清空');
   assert((await page.locator('#modal .choice-card').count()) >= 3, '抽签弹窗显示候选签');
+  assert((await page.textContent('#modal .modal-points b')) === String(await page.evaluate(() => window.JQ.game.points)),
+    '抽签弹窗顶部显示当前奇术点');
   assert((await page.locator('#modal .sign-emblem').count()) >= 3, '每张候选签复用机关/元素透明主图');
   assert((await page.locator('#modal .sign-sub-icon').count()) >= 3, '每张候选签复用签类透明副徽记');
   const iconSizes = await page.evaluate(() => ({
@@ -506,9 +523,28 @@ try {
   assert((await page.textContent('#modal-reroll')).includes('25 奇术点'), '免费刷新后按 25 奇术点递增计价');
   await page.click('#modal-skip');
   assert((await page.textContent('#phase-badge')) === '准备阶段', '跳过选签可进入准备阶段');
-  assert(await page.isVisible('#countdown'), '页面上方显示下一波倒计时');
+  assert(await page.isVisible('#countdown'), '顶部状态栏显示下一波倒计时');
+  const speedCheck = await page.evaluate(() => {
+    const before = window.JQ.game.autoStartTimer;
+    window.JQ.loop.setSpeed(3);
+    for (let i = 0; i < 60; i++) window.JQ.game.step(1 / 60);
+    window.JQ.loop.setSpeed(1);
+    return { before, after: window.JQ.game.autoStartTimer };
+  });
+  assert(speedCheck.before === speedCheck.after, '倍速逻辑步进不改变自动开波倒计时');
+  assert(!(await page.locator('#countdown').evaluate((el) => el.classList.contains('urgent'))),
+    '高于 3 秒使用顶部倒计时横幅');
+  assert(await page.isHidden('#btn-round'), '后续轮次不再显示「开始游戏」按钮');
   await page.screenshot({ path: path.join(outDir, 'countdown.png') });
-  await page.evaluate(() => window.JQ.game.step(3.1));
+  await page.evaluate(() => window.JQ.game.tickAutoStart(2.1));
+  await page.waitForTimeout(150);
+  assert(await page.locator('#countdown').evaluate((el) => el.classList.contains('urgent')),
+    '剩余 3 秒切换为顶部醒目开始倒计时');
+  const urgentBox = await page.locator('#countdown').boundingBox();
+  assert(urgentBox.y >= 0 && urgentBox.y + urgentBox.height <= 70,
+    `醒目倒计时保持在顶部栏内不遮挡地图 ${JSON.stringify(urgentBox)}`);
+  await page.screenshot({ path: path.join(outDir, 'countdown-urgent.png') });
+  await page.evaluate(() => window.JQ.game.tickAutoStart(3.1));
   assert((await page.textContent('#phase-badge')) === '战斗中', '倒计时结束后自动开启下一波');
   await page.evaluate(() => window.JQ.game.enterSignPhase());
   await page.waitForTimeout(150);
@@ -544,8 +580,8 @@ try {
     return !!hit?.closest('#pause-exit');
   });
   assert(exitNotCovered, '暂停弹窗退出对局按钮完整可见且不被遮盖');
-  await page.click('#pause-debug');
-  assert(await page.isVisible('#debug-panel'), '暂停弹窗可打开调试面板');
+  await page.keyboard.press('Control+Shift+KeyQ');
+  assert(await page.isVisible('#debug-panel'), '快捷键 Ctrl+Shift+Q 可打开调试面板');
   assert(await page.isHidden('#modal'), '打开调试面板时收起暂停遮罩');
   assert(await page.isVisible('#perf-panel'), '性能埋点位于调试面板中');
   const before = await page.evaluate(() => document.getElementById('debug-panel').getBoundingClientRect().left);
@@ -557,20 +593,35 @@ try {
   await page.mouse.up();
   const after = await page.evaluate(() => document.getElementById('debug-panel').getBoundingClientRect().left);
   assert(after < before - 50, `调试面板可拖动（left: ${before} → ${after}）`);
+  const panelRect = await page.locator('#debug-panel').boundingBox();
+  assert(panelRect.x >= 0 && panelRect.y >= 0 && panelRect.x + panelRect.width <= 1440 && panelRect.y + panelRect.height <= 900,
+    '调试面板拖动不越出屏幕范围');
+  await page.click('#btn-debug-collapse');
+  assert(await page.isHidden('#debug-panel') && await page.isVisible('#debug-collapsed'),
+    '调试面板可折叠为吸附按钮');
+  const snap = await page.locator('#debug-collapsed').boundingBox();
+  assert(snap.x <= 12 || snap.x + snap.width >= 1428 || snap.y <= 12 || snap.y + snap.height >= 888,
+    '折叠按钮吸附在屏幕边缘');
+  await page.click('#debug-collapsed');
+  assert(await page.isVisible('#debug-panel') && await page.isHidden('#debug-collapsed'),
+    '点击折叠按钮展开调试面板');
   await page.check('#dbg-unlock');
   assert(await page.evaluate(() => window.JQ.game.debugUnlocked), '解锁全部机关与关卡开关生效');
   await page.selectOption('#dbg-level', '10');
   assert((await page.textContent('#hud-level')) === 'Lv.10', '调试设置弈棋术等级');
-  await page.selectOption('#dbg-sign', 'ling_63');
-  await page.click('#dbg-grant');
+  await page.click('#dbg-sign-picker');
+  assert(await page.evaluate(() => window.JQ.loop.isPaused()), '调试选签弹窗打开时暂停游戏');
+  await page.click('[data-pick-sign="ling_63"]');
+  await page.click('#dbg-picker-ok');
   const hasBehavior = await page.evaluate(() =>
     [...window.JQ.game.compiler.stats.towers.water?.behaviors ?? []].includes('waterBurst'));
   assert(hasBehavior, '直接选取「潜潮漩洑」后编译缓存出现 waterBurst 行为');
   await page.screenshot({ path: path.join(outDir, 'debug-panel.png') });
   await page.click('#btn-debug-close');
-  assert(await page.isHidden('#debug-panel'), '调试面板可关闭');
+  assert(await page.isHidden('#debug-panel') && await page.isHidden('#debug-collapsed'), '调试面板可关闭');
   await page.click('#btn-pause');
-  await page.click('#pause-info');
+  await page.click('#pause-settings');
+  await page.click('[data-settings-tab="info"]');
   const bannedText = await page.textContent('#modal .info-block');
   assert(!/hydro|pyro|cryo|electro|anemo/.test(bannedText), '禁用元素显示中文而非英文 ID');
   assert((await page.locator('#modal .picked-sign[data-quality]').count()) >= 1, '对局信息展示已选灵妙签木牌列表');
@@ -659,7 +710,8 @@ try {
   await page.click('#stage-grid [data-endless]');
   assert(await page.isVisible('#game-screen'), '可进入无限模式');
   await page.click('#btn-pause');
-  await page.click('#pause-info');
+  await page.click('#pause-settings');
+  await page.click('[data-settings-tab="info"]');
   assert((await page.textContent('#modal .info-block')).includes('无限模式'), '无限模式启动成功');
   await page.click('#modal-close');
 
@@ -751,7 +803,7 @@ try {
 
   console.log('5e. 短视口弹窗按钮：所有弹窗操作按钮固定在底栏且中心可命中');
   await page.setViewportSize({ width: 1253, height: 447 });
-  const modalKinds = ['result-lose', 'result-win', 'pause', 'pause-info', 'settings', 'confirm-restart', 'sign', 'codex'];
+  const modalKinds = ['result-lose', 'result-win', 'pause', 'settings', 'confirm-restart', 'sign', 'codex'];
   for (const kind of modalKinds) {
     const bad = await page.evaluate((kind) => {
       const { game, ui } = window.JQ;
@@ -760,8 +812,7 @@ try {
       game.startStage(1, false);
       if (kind === 'result-lose') { game.result = 'lose'; ui.modals.openResultModal(); }
       else if (kind === 'result-win') { game.result = 'win'; ui.modals.openResultModal(); }
-      else if (kind === 'pause') ui.modals.openPauseModal(false);
-      else if (kind === 'pause-info') ui.modals.openPauseModal(true);
+      else if (kind === 'pause') ui.modals.openPauseModal();
       else if (kind === 'settings') ui.modals.openSettingsModal();
       else if (kind === 'confirm-restart') ui.modals.openRestartConfirmModal();
       else if (kind === 'sign') { game.enterSignPhase(); ui.modals.openSignModal(); }
