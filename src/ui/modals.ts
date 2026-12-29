@@ -1,9 +1,11 @@
+import type { AudioManager } from '../audio/AudioManager';
 import type { GameCore } from '../core/game';
 import type { FixedStepLoop } from '../core/loop';
 import { rulesForElements } from '../core/variant';
 import type { PixiRenderer } from '../render/PixiRenderer';
 import {
-  CLOSE_ICON, ENABLE_ELEMENTS_KEY, FX_ALPHA_KEY, SHOW_END_HP_KEY, SHOW_HP_KEY,
+  BGM_ENABLED_KEY, BGM_VOLUME_KEY, CLOSE_ICON, ENABLE_ELEMENTS_KEY, FX_ALPHA_KEY,
+  SFX_ENABLED_KEY, SFX_VOLUME_KEY, SHOW_END_HP_KEY, SHOW_HP_KEY,
   $, type ModalKind, type ScreenKind,
 } from './constants';
 import {
@@ -15,6 +17,7 @@ import { bindIosSwitch, bindSnapRange } from './controls';
 export interface ModalHost {
   readonly debugOpen: boolean;
   readonly screen: ScreenKind;
+  readonly audio: AudioManager;
   refresh(): void;
   setScreen(screen: ScreenKind): void;
   buildStageGrid(): void;
@@ -32,6 +35,12 @@ export class ModalController {
   fxAlpha = 100;
   /** 元素玩法总开关（反应 / 护盾 / 主动战技 / 反应签）。 */
   enableElements: boolean;
+  /** 战斗音效开关与音量（0~100，默认开启且 100%）。 */
+  sfxEnabled = true;
+  sfxVolume = 100;
+  /** 背景音乐开关与音量（0~100，默认开启且 100%）。 */
+  bgmEnabled = true;
+  bgmVolume = 100;
   private codexFromPause = false;
 
   constructor(
@@ -47,10 +56,22 @@ export class ModalController {
       const saved = localStorage.getItem(FX_ALPHA_KEY);
       const raw = saved === null || saved === '' ? NaN : Number(saved);
       if (Number.isFinite(raw) && raw >= 0 && raw <= 100) this.fxAlpha = Math.round(raw);
+      this.sfxEnabled = localStorage.getItem(SFX_ENABLED_KEY) !== '0';
+      this.bgmEnabled = localStorage.getItem(BGM_ENABLED_KEY) !== '0';
+      const sfxSaved = localStorage.getItem(SFX_VOLUME_KEY);
+      const bgmSaved = localStorage.getItem(BGM_VOLUME_KEY);
+      const sfxRaw = sfxSaved === null || sfxSaved === '' ? NaN : Number(sfxSaved);
+      const bgmRaw = bgmSaved === null || bgmSaved === '' ? NaN : Number(bgmSaved);
+      if (Number.isFinite(sfxRaw) && sfxRaw >= 0 && sfxRaw <= 100) this.sfxVolume = Math.round(sfxRaw);
+      if (Number.isFinite(bgmRaw) && bgmRaw >= 0 && bgmRaw <= 100) this.bgmVolume = Math.round(bgmRaw);
     } catch { /* 忽略隐私模式 */ }
     this.renderer.setShowHp(this.showHp);
     this.renderer.setShowEndHp(this.showEndHp);
     this.renderer.setFxAlpha(this.fxAlpha);
+    this.host.audio.setSfxEnabled(this.sfxEnabled);
+    this.host.audio.setSfxVolume(this.sfxVolume / 100);
+    this.host.audio.setBgmEnabled(this.bgmEnabled);
+    this.host.audio.setBgmVolume(this.bgmVolume / 100);
   }
 
   /** 隐藏当前弹窗。 */
@@ -62,6 +83,7 @@ export class ModalController {
   /** 解除暂停并关闭弹窗。 */
   resumeFromPause(): void {
     this.loop.setPaused(false);
+    this.host.audio.setPaused(false);
     this.closeModal();
     this.host.refresh();
   }
@@ -98,6 +120,7 @@ export class ModalController {
   /** 打开暂停菜单或其对局信息子页。 */
   openPauseModal(showInfo: boolean): void {
     this.loop.setPaused(true);
+    this.host.audio.setPaused(true);
     this.modal = showInfo ? 'pause-info' : 'pause';
     const body = showInfo ? infoRowsHtml(this.game) : `
       <div class="pause-actions">
@@ -156,29 +179,104 @@ export class ModalController {
     });
   }
 
-  /** 设置弹窗：元素玩法、血量显示与战斗特效透明度。 */
+  /** 切换设置选项卡：同步高亮滑块位置与内容面板方向过渡（direction=0 为初始无动画定位）。 */
+  private activateSettingsTab(target: string, direction: number): void {
+    const modal = $('modal');
+    const tabs = Array.from(modal.querySelectorAll<HTMLButtonElement>('[data-settings-tab]'));
+    const indicator = modal.querySelector<HTMLElement>('.settings-tab-indicator');
+    const activeTab = tabs.find((btn) => btn.dataset.settingsTab === target);
+    tabs.forEach((btn) => {
+      const active = btn === activeTab;
+      btn.classList.toggle('active', active);
+      btn.setAttribute('aria-selected', String(active));
+    });
+    if (indicator && activeTab) {
+      indicator.classList.toggle('no-transition', direction === 0);
+      indicator.style.width = `${activeTab.offsetWidth}px`;
+      indicator.style.transform = `translateX(${activeTab.offsetLeft}px)`;
+      if (direction === 0) {
+        void indicator.offsetWidth;
+        indicator.classList.remove('no-transition');
+      }
+    }
+    modal.querySelectorAll<HTMLElement>('[data-settings-pane]').forEach((pane) => {
+      const show = pane.dataset.settingsPane === target;
+      pane.classList.toggle('hidden', !show);
+      pane.classList.remove('slide-from-left', 'slide-from-right');
+      if (show && direction !== 0) {
+        void pane.offsetWidth;
+        pane.classList.add(direction > 0 ? 'slide-from-right' : 'slide-from-left');
+      }
+    });
+  }
+
+  /** 设置弹窗：通用（元素玩法、血量显示、特效透明度）与音效（战斗音效、背景音乐）双选项卡。 */
   openSettingsModal(): void {
     this.modal = 'settings';
     $('modal').innerHTML = `<div class="modal-box settings-box">
       <div class="modal-head"><h2>设置</h2>${CLOSE_ICON}</div>
+      <div class="settings-tabs" role="tablist">
+        <span class="settings-tab-indicator" aria-hidden="true"></span>
+        <button type="button" class="settings-tab active" data-settings-tab="general" role="tab" aria-selected="true" aria-controls="settings-pane-general">通用</button>
+        <button type="button" class="settings-tab" data-settings-tab="audio" role="tab" aria-selected="false" aria-controls="settings-pane-audio">音效</button>
+      </div>
       <div class="modal-scroll">
-        <div class="settings-list">
-          <label class="setting-row"><span>启用元素玩法<small id="elements-hint">${this.elementsHint()}</small></span><input type="checkbox" class="ios-switch" id="enable-elements-toggle" ${this.enableElements ? 'checked' : ''} /></label>
-          <label class="setting-row"><span>显示敌人血量与护盾数值</span><input type="checkbox" class="ios-switch" id="show-hp-toggle" ${this.showHp ? 'checked' : ''} /></label>
-          <label class="setting-row"><span>显示地图终点完整值</span><input type="checkbox" class="ios-switch" id="show-end-hp-toggle" ${this.showEndHp ? 'checked' : ''} /></label>
-          <div class="setting-row slider-row">
-            <span>战斗特效透明度</span>
-            <div class="setting-slider">
-              <input type="range" id="fx-alpha-range" min="0" max="100" step="1" value="${this.fxAlpha}" />
-              <output id="fx-alpha-value">${this.fxAlpha}%</output>
+        <div class="settings-pane" id="settings-pane-general" data-settings-pane="general" role="tabpanel">
+          <div class="settings-pane-title">通用</div>
+          <div class="settings-list">
+            <label class="setting-row"><span>启用元素玩法<small id="elements-hint">${this.elementsHint()}</small></span><input type="checkbox" class="ios-switch" id="enable-elements-toggle" ${this.enableElements ? 'checked' : ''} /></label>
+            <label class="setting-row"><span>显示敌人血量与护盾数值</span><input type="checkbox" class="ios-switch" id="show-hp-toggle" ${this.showHp ? 'checked' : ''} /></label>
+            <label class="setting-row"><span>显示地图终点完整值</span><input type="checkbox" class="ios-switch" id="show-end-hp-toggle" ${this.showEndHp ? 'checked' : ''} /></label>
+            <div class="setting-row slider-row">
+              <span>战斗特效透明度</span>
+              <div class="setting-slider">
+                <input type="range" id="fx-alpha-range" min="0" max="100" step="1" value="${this.fxAlpha}" />
+                <output id="fx-alpha-value">${this.fxAlpha}%</output>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div class="settings-pane hidden" id="settings-pane-audio" data-settings-pane="audio" role="tabpanel">
+          <div class="settings-pane-title">音效</div>
+          <div class="settings-list">
+            <label class="setting-row"><span>战斗音效</span><input type="checkbox" class="ios-switch" id="sfx-enabled-toggle" ${this.sfxEnabled ? 'checked' : ''} /></label>
+            <div class="setting-row slider-row">
+              <span>战斗音效音量</span>
+              <div class="setting-slider">
+                <input type="range" id="sfx-volume-range" min="0" max="100" step="1" value="${this.sfxVolume}" />
+                <output id="sfx-volume-value">${this.sfxVolume}%</output>
+              </div>
+            </div>
+            <label class="setting-row"><span>背景音乐</span><input type="checkbox" class="ios-switch" id="bgm-enabled-toggle" ${this.bgmEnabled ? 'checked' : ''} /></label>
+            <div class="setting-row slider-row">
+              <span>背景音乐音量</span>
+              <div class="setting-slider">
+                <input type="range" id="bgm-volume-range" min="0" max="100" step="1" value="${this.bgmVolume}" />
+                <output id="bgm-volume-value">${this.bgmVolume}%</output>
+              </div>
             </div>
           </div>
         </div>
       </div>
     </div>`;
     $('modal').classList.remove('hidden');
+    this.activateSettingsTab('general', 0);
     $('modal-close').addEventListener('click', () => this.openPauseModal(false));
-    for (const id of ['enable-elements-toggle', 'show-hp-toggle', 'show-end-hp-toggle']) {
+    const tabs = Array.from($('modal').querySelectorAll<HTMLButtonElement>('[data-settings-tab]'));
+    tabs.forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const target = btn.dataset.settingsTab;
+        if (!target || btn.classList.contains('active')) return;
+        const from = tabs.findIndex((b) => b.classList.contains('active'));
+        const to = tabs.indexOf(btn);
+        this.activateSettingsTab(target, to > from ? 1 : -1);
+        this.host.audio.play('ui.tab');
+      });
+    });
+    for (const id of [
+      'enable-elements-toggle', 'show-hp-toggle', 'show-end-hp-toggle',
+      'sfx-enabled-toggle', 'bgm-enabled-toggle',
+    ]) {
       bindIosSwitch($(id) as HTMLInputElement);
     }
     $('enable-elements-toggle').addEventListener('change', (ev) => {
@@ -204,6 +302,36 @@ export class ModalController {
       $('fx-alpha-value').textContent = `${v}%`;
       this.renderer.setFxAlpha(v);
       try { localStorage.setItem(FX_ALPHA_KEY, String(v)); } catch { /* 忽略 */ }
+    });
+    $('sfx-enabled-toggle').addEventListener('change', (ev) => {
+      this.sfxEnabled = (ev.target as HTMLInputElement).checked;
+      if (this.sfxEnabled) {
+        this.host.audio.setSfxEnabled(true);
+        this.host.audio.play('ui.toggleOn');
+      } else {
+        this.host.audio.play('ui.toggleOff');
+        this.host.audio.setSfxEnabled(false);
+      }
+      try { localStorage.setItem(SFX_ENABLED_KEY, this.sfxEnabled ? '1' : '0'); } catch { /* 忽略 */ }
+    });
+    $('bgm-enabled-toggle').addEventListener('change', (ev) => {
+      this.bgmEnabled = (ev.target as HTMLInputElement).checked;
+      this.host.audio.setBgmEnabled(this.bgmEnabled);
+      try { localStorage.setItem(BGM_ENABLED_KEY, this.bgmEnabled ? '1' : '0'); } catch { /* 忽略 */ }
+    });
+    bindSnapRange($('sfx-volume-range') as HTMLInputElement, (v) => {
+      if (v === this.sfxVolume) return;
+      this.sfxVolume = v;
+      $('sfx-volume-value').textContent = `${v}%`;
+      this.host.audio.setSfxVolume(v / 100);
+      try { localStorage.setItem(SFX_VOLUME_KEY, String(v)); } catch { /* 忽略 */ }
+    });
+    bindSnapRange($('bgm-volume-range') as HTMLInputElement, (v) => {
+      if (v === this.bgmVolume) return;
+      this.bgmVolume = v;
+      $('bgm-volume-value').textContent = `${v}%`;
+      this.host.audio.setBgmVolume(v / 100);
+      try { localStorage.setItem(BGM_VOLUME_KEY, String(v)); } catch { /* 忽略 */ }
     });
   }
 

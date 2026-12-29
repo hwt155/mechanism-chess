@@ -85,7 +85,43 @@
 .pause-actions .btn:nth-child(-n+2), .pause-actions .btn:last-child { grid-column: 1 / -1; }
 .pause-actions .btn { padding: 10px 14px; font-size: 14px; }
 .settings-box { width: min(420px, 92vw); }
-.settings-list { display: flex; flex-direction: column; gap: 9px; margin-top: 14px; }
+/* 设置选项卡：极简水平标签，仅保留滑动下划线与内容淡入过渡 */
+.settings-tabs {
+  position: relative; display: flex; align-items: stretch; flex-shrink: 0;
+  border-bottom: 3px solid #ead8bc;
+}
+.settings-tab-indicator {
+  position: absolute; bottom: -3px; left: 0; width: 0; height: 4px;
+  background: var(--orange-deep); pointer-events: none;
+  transform: translateX(0);
+  transition: transform .26s ease, width .26s ease;
+}
+.settings-tab-indicator.no-transition { transition: none; }
+.settings-tab {
+  flex: 1; padding: 9px 16px; border: none; border-radius: 0;
+  background: transparent; color: var(--muted);
+  font-size: 14px; font-weight: 700; cursor: pointer; box-shadow: none;
+  transition: color .2s ease;
+}
+.settings-tab:hover { color: var(--wood-dark); }
+.settings-tab.active { color: var(--orange-deep); font-weight: 900; }
+.settings-pane { will-change: transform, opacity; }
+.settings-pane.slide-from-right { animation: settingsPaneFromRight .22s ease both; }
+.settings-pane.slide-from-left { animation: settingsPaneFromLeft .22s ease both; }
+@keyframes settingsPaneFromRight {
+  from { opacity: 0; transform: translateX(10px); }
+  to { opacity: 1; transform: translateX(0); }
+}
+@keyframes settingsPaneFromLeft {
+  from { opacity: 0; transform: translateX(-10px); }
+  to { opacity: 1; transform: translateX(0); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .settings-tab-indicator, .settings-tab { transition: none; }
+  .settings-pane.slide-from-right, .settings-pane.slide-from-left { animation: none; }
+}
+.settings-pane-title { margin: 14px 0 2px; font-size: 15px; font-weight: 900; color: var(--wood-dark); }
+.settings-list { display: flex; flex-direction: column; gap: 9px; margin-top: 10px; }
 .setting-row {
   display: flex; align-items: center; justify-content: space-between; gap: 10px;
   padding: 10px 12px; background: #fff5df; border: 2px solid #f0d7ac;
