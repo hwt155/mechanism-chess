@@ -23,7 +23,7 @@
     { "id": "collect", "name": "回收机关·善利", "category": "support", "element": "none", "cost": 250, "range": 90, "projectile": "aura", "auraSlow": 0.20, "auraPoints": 20, "pointsOnKill": 20, "stackable": false, "rotatable": false, "unlockLv": 1, "desc": "范围内敌人减速20%，被击败时额外提供20奇术点，效果不叠加" },
     { "id": "bind", "name": "鬼术机关·绊缚", "category": "control", "element": "none", "cost": 300, "range": 60, "projectile": "trigger", "bindDuration": 3.0, "consumable": true, "rotatable": false, "unlockLv": 3, "desc": "敌人经过时爆炸并禁锢1名敌人3秒，随后自毁" },
     { "id": "repel", "name": "鬼术机关·驱斥", "category": "control", "element": "none", "cost": 300, "range": 60, "projectile": "trigger", "interval": 6.0, "rotatable": true, "unlockLv": 4, "desc": "敌人接近时沿朝向击退范围内敌人，6秒冷却；对护盾敌人无效" },
-    { "id": "mine", "name": "诡雷·一刹轰转", "category": "burst", "element": "pyro", "cost": 300, "damageRatio": 1.50, "range": 50, "projectile": "trigger", "splash": 70, "consumable": true, "rotatable": false, "unlockLv": 2, "desc": "敌人经过时爆炸造成火元素范围伤害，随后自毁" },
+    { "id": "mine", "name": "诡雷·一刹轰转", "category": "burst", "element": "pyro", "cost": 300, "damageRatio": 15.0, "range": 50, "projectile": "trigger", "splash": 70, "consumable": true, "rotatable": false, "unlockLv": 2, "desc": "敌人经过时爆炸造成火元素范围伤害，随后自毁" },
     { "id": "amplify", "name": "玄术机关·玄名", "category": "support", "element": "none", "cost": 500, "range": 100, "projectile": "aura", "auraAtkBonus": 0.50, "rotatable": false, "unlockLv": 3, "desc": "强化附近奇术机关，攻击力提升50%" }
   ]
 }

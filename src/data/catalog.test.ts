@@ -26,18 +26,21 @@ describe('catalog 数据完整性', () => {
     }
   });
 
-  it('零加成机关单发伤害在 15~50，前期基础敌人血量在 100~200', () => {
+  it('零加成常规机关单发伤害在 15~50，诡雷爆发倍率为 15，前期基础敌人血量在 100~200', () => {
     const stats = {
       revision: 0,
       global: { atkLevel: 0, masteryLevel: 0, attackSpeedMul: 1, rangeAdd: 0, atkMul: 1 },
       towers: {},
     } as Parameters<typeof computeTowerAttack>[1];
     const baseAttack = (catalog.towers.meta.baseAttack ?? 10000) * (catalog.towers.meta.combatDamageScale ?? 1);
-    for (const def of catalog.towers.towers.filter((t) => t.damageRatio)) {
+    for (const def of catalog.towers.towers.filter((t) => t.damageRatio && t.category !== 'burst')) {
       const atk = computeTowerAttack(def, stats, baseAttack);
       expect(atk).toBeGreaterThanOrEqual(15);
       expect(atk).toBeLessThanOrEqual(50);
     }
+    const mine = catalog.towers.towers.find((t) => t.id === 'mine')!;
+    expect(mine.damageRatio).toBe(15);
+    expect(computeTowerAttack(mine, stats, baseAttack)).toBe(450);
     const basic = ['hillichurl', 'archer', 'shaman']
       .map((id) => catalog.enemies.enemies.find((e) => e.id === id)!.hp);
     for (const hp of basic) {
