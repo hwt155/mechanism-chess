@@ -7,6 +7,8 @@ import { FULL_RULES } from '../variant';
 import {
   applyHardControl, applyKnockback, applySlow, buildControlState, tickControl,
 } from './control';
+import { createCombatContext } from './context';
+import { updateEnemies } from './motion';
 import { buildRuntimeEnemy } from './spawn';
 import { endlessBossCount, WaveSystem } from './wave';
 
@@ -39,6 +41,35 @@ function rng(seed = 11): () => number {
 }
 
 describe('普通敌人控制手感保持不变', () => {
+  it('冻结与禁锢按时解除，不会永久定身', () => {
+    const e = makeEnemy(null, 10, 'hillichurl');
+    applyHardControl(e, 'freeze', 1.5, cfg);
+    expect(e.frozenTimer).toBe(1.5);
+    advance(e, 1.5);
+    expect(e.frozenTimer).toBe(0);
+    applyHardControl(e, 'bind', 0.5, cfg);
+    expect(e.bindTimer).toBe(0.5);
+    advance(e, 0.5);
+    expect(e.bindTimer).toBe(0);
+  });
+
+  it('普通敌人被禁锢后到时恢复沿路径移动', () => {
+    const g = new GameCore(catalog, rng(), store(), FULL_RULES);
+    g.startStage(1);
+    const ctx = createCombatContext(g);
+    ctx.paths = [[[0, 5], [19, 5]]];
+    const e = makeEnemy(null, 10, 'hillichurl');
+    ctx.enemies = [e];
+    applyHardControl(e, 'bind', 0.5, ctx.control);
+    const startProgress = e.progress;
+    // 0.5s 硬控共 30 步，第 30 步计时归零并当帧恢复移动，故前 29 步应静止
+    for (let i = 0; i < 29; i++) updateEnemies(1 / 60, ctx);
+    expect(e.progress).toBe(startProgress);
+    for (let i = 0; i < 60; i++) updateEnemies(1 / 60, ctx);
+    expect(e.bindTimer).toBe(0);
+    expect(e.progress).toBeGreaterThan(startProgress);
+  });
+
   it('硬控无递减与免控窗，多减速可叠加至最低 10% 移速，击退不衰减', () => {
     const e = makeEnemy(null, 10, 'hillichurl');
     expect(e.control.tier).toBeNull();

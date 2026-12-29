@@ -4,6 +4,13 @@ import { defaultControlState, type EnemyControlState, type RuntimeEnemy } from '
 /** 硬控类型：冻结反应与绊缚/禁锢共享同一递减与免控窗。 */
 export type HardControlKind = 'freeze' | 'bind';
 
+/** 按固定步长递减计时器并消除浮点尾巴，避免多停一帧或「+0」空特效。 */
+function decayTimer(v: number, dt: number): number {
+  if (v <= 0) return 0;
+  const next = v - dt;
+  return next <= 1e-9 ? 0 : next;
+}
+
 /**
  * 按首领档位与波次构建控制抗性状态。
  * 普通敌人返回 defaultControlState()，不启用递减；mini 档固定，major 档随波次增强并封顶。
@@ -123,16 +130,19 @@ export function applyKnockback(e: RuntimeEnemy, dist: number, cfg: ControlResist
 export function tickControl(e: RuntimeEnemy, dt: number, cfg: ControlResistConfig): void {
   const c = e.control;
   if (c.tier === null) {
+    // 普通敌人同样必须逐帧推进硬控计时器，否则冻结/禁锢后永久定身
+    e.frozenTimer = decayTimer(e.frozenTimer, dt);
+    e.bindTimer = decayTimer(e.bindTimer, dt);
     if (e.slowTimer > 0) {
-      e.slowTimer = Math.max(0, e.slowTimer - dt);
+      e.slowTimer = decayTimer(e.slowTimer, dt);
       if (e.slowTimer <= 0) e.slowFactor = 1;
     }
     return;
   }
   const wasHardControlled = e.frozenTimer > 0 || e.bindTimer > 0;
-  if (e.frozenTimer > 0) e.frozenTimer = Math.max(0, e.frozenTimer - dt);
-  if (e.bindTimer > 0) e.bindTimer = Math.max(0, e.bindTimer - dt);
-  if (c.immuneTimer > 0) c.immuneTimer = Math.max(0, c.immuneTimer - dt);
+  e.frozenTimer = decayTimer(e.frozenTimer, dt);
+  e.bindTimer = decayTimer(e.bindTimer, dt);
+  c.immuneTimer = decayTimer(c.immuneTimer, dt);
 
   if (wasHardControlled && e.frozenTimer <= 0 && e.bindTimer <= 0) {
     // 硬控刚结束：进入免控窗，禁止立即续杯；递减层数保留至逐步回落。
