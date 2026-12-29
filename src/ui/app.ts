@@ -443,7 +443,7 @@ export class AppUI implements ModalHost, DebugHost {
     if (!this.game.activeSkill) this.renderer.setHover(null);
   }
 
-  /** 刷新自动开波倒计时：>3 秒在棋盘上方显示横幅，≤3 秒在屏幕中央显示醒目开始倒计时。 */
+  /** 刷新自动开波倒计时：始终位于顶部状态栏内，>3 秒显示常规横幅，≤3 秒切换为醒目开始倒计时。 */
   private updateCountdown(): void {
     const el = $('countdown');
     if (!el) return;
