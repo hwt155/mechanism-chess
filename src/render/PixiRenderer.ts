@@ -14,6 +14,7 @@ import {
   drawTowerAura, drawTowerSilence,
 } from './combatFx';
 import { drawSkillField } from './skillFx';
+import { drawZone } from './zonePainter';
 import { emptyCompilerStats, resolveSignTower } from './towerHelpers';
 import {
   ELEMENT_COLOR, ELEMENT_ICON_ID,
@@ -26,6 +27,7 @@ export class PixiRenderer implements RenderContext {
   private board = new Container();
   readonly staticLayer = new Container();
   readonly dynamicBoardLayer = new Container();
+  private zoneLayer = new Container();
   private towerLayer = new Container();
   readonly enemyLayer = new Container();
   readonly focusLayer = new Container();
@@ -85,7 +87,7 @@ export class PixiRenderer implements RenderContext {
     this.host.appendChild(this.app.canvas);
     this.backend = String(this.app.renderer.type);
     this.board.addChild(
-      this.staticLayer, this.dynamicBoardLayer, this.towerLayer,
+      this.staticLayer, this.dynamicBoardLayer, this.zoneLayer, this.towerLayer,
       this.enemyLayer, this.focusLayer, this.fxLayer, this.overlayLayer,
     );
     this.app.stage.addChild(this.board);
@@ -122,6 +124,7 @@ export class PixiRenderer implements RenderContext {
   setFxAlpha(v: number): void {
     this.fxAlpha = Math.max(0, Math.min(100, Math.round(v)));
     this.fxLayer.alpha = this.fxAlpha / 100;
+    this.zoneLayer.alpha = this.fxAlpha / 100;
   }
 
   /** 预留顶部状态栏与左侧灵签经验条安全区，避免 HUD 遮挡棋盘安置点。 */
@@ -245,12 +248,14 @@ export class PixiRenderer implements RenderContext {
     if (stats) this.cachedStats = stats;
     this.boardPainter.syncStage(snap.stage, snap.endless);
     this.boardPainter.drawPortals(snap);
+    this.releaseAll(this.zoneLayer);
     this.releaseAll(this.towerLayer, this.towerViews);
     this.releaseAll(this.enemyLayer, this.enemyViews);
     this.releaseAll(this.focusLayer);
     this.releaseAll(this.fxLayer);
     this.releaseAll(this.overlayLayer);
 
+    for (const z of snap.zones) this.drawZone(z);
     for (const t of snap.towers) this.drawTower(t, snap);
     const alive = new Set<number>();
     for (const e of snap.enemies) {
@@ -347,6 +352,13 @@ export class PixiRenderer implements RenderContext {
     }
     this.enemyMotion.set(e.id, { x: e.x, y: e.y, facing, vertical });
     drawEnemy(this, e, this.enemyViews, facing, vertical);
+  }
+
+  /** 地面/附着区域场：液态火、冰雾、内在浪潮，绘制在敌人下方且随特效透明度联动。 */
+  private drawZone(z: GameSnapshot['zones'][number]): void {
+    const g = this.acquire();
+    drawZone(g, z, this.elapsed);
+    this.zoneLayer.addChild(g);
   }
 
   private drawProjectile(p: GameSnapshot['projectiles'][number]): void {

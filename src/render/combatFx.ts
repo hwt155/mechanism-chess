@@ -14,16 +14,22 @@ function noise(seed: number): number {
   return s - Math.floor(s);
 }
 
-/** 压扁的地面透视波纹弧（保留缺口，避免同心靶心圆）。 */
+/** 带缺口的地面透视波纹弧（保留缺口，避免同心靶心圆；省略 ry 时为正圆）。 */
 function waveArc(
-  g: Graphics, cx: number, cy: number, rx: number, ry: number,
+  g: Graphics, cx: number, cy: number, rx: number,
   a0: number, sweep: number, width: number, color: number, alpha: number,
+  ry?: number,
 ): void {
-  const seg = 12;
-  g.moveTo(cx + Math.cos(a0) * rx, cy + Math.sin(a0) * ry);
-  for (let i = 1; i <= seg; i++) {
-    const a = a0 + sweep * (i / seg);
-    g.lineTo(cx + Math.cos(a) * rx, cy + Math.sin(a) * ry);
+  const yr = ry ?? rx;
+  g.moveTo(cx + Math.cos(a0) * rx, cy + Math.sin(a0) * yr);
+  if (Math.abs(yr - rx) < 1e-6) {
+    g.arc(cx, cy, rx, a0, a0 + sweep);
+  } else {
+    const seg = 12;
+    for (let i = 1; i <= seg; i++) {
+      const a = a0 + sweep * (i / seg);
+      g.lineTo(cx + Math.cos(a) * rx, cy + Math.sin(a) * yr);
+    }
   }
   g.stroke({ width, color, alpha });
 }
@@ -100,18 +106,37 @@ export function drawProjectile(g: Graphics, p: RuntimeProjectile, col: number, e
       g.circle(p.x - 2.8, p.y - 2.8, 3).fill({ color: 0xffffff, alpha: 0.98 });
       break;
     }
+    case 'blade': {
+      // 细裁春风：大型弯月风刃沿朝向扫过，比基础风住尘香更大更亮
+      const ang = Math.atan2(dy, dx);
+      const r = 24;
+      g.moveTo(p.x + Math.cos(ang - 1.1) * r, p.y + Math.sin(ang - 1.1) * r)
+        .arc(p.x, p.y, r, ang - 1.1, ang + 1.1)
+        .quadraticCurveTo(p.x + Math.cos(ang) * r * 0.15, p.y + Math.sin(ang) * r * 0.15,
+          p.x + Math.cos(ang - 1.1) * r, p.y + Math.sin(ang - 1.1) * r)
+        .fill({ color: 0x2ecb8c, alpha: 0.85 })
+        .stroke({ width: 3, color: 0xd8fff0, alpha: 1 });
+      g.moveTo(p.x + Math.cos(ang - 0.85) * (r + 7), p.y + Math.sin(ang - 0.85) * (r + 7))
+        .arc(p.x, p.y, r + 7, ang - 0.85, ang + 0.85)
+        .stroke({ width: 3, color: 0x8affd0, alpha: 0.95 });
+      break;
+    }
     case 'orb': {
-      // 滚雷机关：旋转能量团 + 雷弧与金色内核（弧前显式 moveTo，杜绝从原点连出的斜线）
+      // 滚雷机关：混沌能量团随超新星层数增大体积与雷弧，金色内核（弧前显式 moveTo）
+      const supernova = Math.min(12, Math.floor(p.age / 0.5));
+      const growth = 1 + supernova * 0.1;
+      const body = 12 * growth;
+      const arcR = 16 * growth;
       const a = elapsed * 9;
-      g.circle(p.x, p.y, 12).fill({ color: 0x56307a, alpha: 0.65 })
+      g.circle(p.x, p.y, body).fill({ color: 0x56307a, alpha: 0.65 })
         .stroke({ width: 3, color: 0xc79bff, alpha: 0.98 });
-      g.moveTo(p.x + Math.cos(a) * 16, p.y + Math.sin(a) * 16)
-        .arc(p.x, p.y, 16, a, a + 2.1)
+      g.moveTo(p.x + Math.cos(a) * arcR, p.y + Math.sin(a) * arcR)
+        .arc(p.x, p.y, arcR, a, a + 2.1)
         .stroke({ width: 3.5, color: 0xffd166, alpha: 1 });
-      g.moveTo(p.x + Math.cos(a + Math.PI) * 16, p.y + Math.sin(a + Math.PI) * 16)
-        .arc(p.x, p.y, 16, a + Math.PI, a + Math.PI + 1.8)
+      g.moveTo(p.x + Math.cos(a + Math.PI) * arcR, p.y + Math.sin(a + Math.PI) * arcR)
+        .arc(p.x, p.y, arcR, a + Math.PI, a + Math.PI + 1.8)
         .stroke({ width: 3.5, color: 0xb07bff, alpha: 0.98 });
-      g.circle(p.x, p.y, 5.5).fill(0xfff4c4);
+      g.circle(p.x, p.y, 5.5 * growth).fill(0xfff4c4);
       break;
     }
     default: {
@@ -252,8 +277,8 @@ function drawRipple(g: Graphics, fx: RuntimeEffect, alpha: number, elapsed: numb
   for (let k = 0; k < 3; k++) {
     const rx = r * (1 - k * 0.24);
     const a0 = elapsed * 1.4 + k * 2.1 + fx.id * 0.2;
-    waveArc(g, fx.x, fx.y, rx, rx, a0, 4.9, 4.4 - k * 0.7, 0x2ea6ff, alpha * (1 - k * 0.14));
-    waveArc(g, fx.x, fx.y, rx * 0.86, rx * 0.86, a0 + 4.9, 1.1, 2.4, 0xd8f6ff, alpha * 0.85);
+    waveArc(g, fx.x, fx.y, rx, a0, 4.9, 4.4 - k * 0.7, 0x2ea6ff, alpha * (1 - k * 0.14), rx);
+    waveArc(g, fx.x, fx.y, rx * 0.86, a0 + 4.9, 1.1, 2.4, 0xd8f6ff, alpha * 0.85, rx * 0.86);
   }
   g.circle(fx.x, fx.y, r * 0.3)
     .fill({ color: 0xd8f6ff, alpha: alpha * 0.65 });
@@ -555,6 +580,254 @@ function drawCoreRestore(g: Graphics, fx: RuntimeEffect, alpha: number, elapsed:
   }
 }
 
+/** 飞火乱星：热焰弹自天而降，约 0.04s 极短坠落即触地（与即时伤害对齐），随后星形爆裂。 */
+function drawMeteorFire(g: Graphics, fx: RuntimeEffect, alpha: number, elapsed: number): void {
+  const p = 1 - alpha;
+  const fall = Math.min(1, p / 0.14);
+  const bx = fx.x + 26 * (1 - fall);
+  const by = fx.y - 130 * (1 - fall);
+  if (fall < 1) {
+    for (let k = 1; k <= 6; k++) {
+      const t = Math.max(0, fall - k * 0.065);
+      const tx = fx.x + 26 * (1 - t);
+      const ty = fx.y - 130 * (1 - t);
+      g.circle(tx, ty, 9 - k * 1.1)
+        .fill({ color: k % 2 ? 0xff9a3c : 0xff4e1f, alpha: alpha * 0.8 * (1 - k / 7) });
+    }
+    g.circle(bx, by, 12).fill({ color: 0xff6b2b, alpha: 0.95 })
+      .stroke({ width: 2.6, color: 0xffd166, alpha });
+    g.circle(bx - 2, by - 2, 6).fill({ color: 0xfff4c4, alpha });
+    g.circle(fx.x, fx.y, fx.radius * 0.5).fill({ color: 0xff6b2b, alpha: 0.18 * fall });
+  }
+  if (p >= 0.12) {
+    const burst = Math.min(1, (p - 0.12) / 0.88);
+    const r = fx.radius * (0.35 + burst * 0.85);
+    const star = (scale: number, color: number, a: number): void => {
+      const pts: number[] = [];
+      for (let k = 0; k < 18; k++) {
+        const ang = k * Math.PI / 9 + elapsed * 0.6 + fx.id;
+        const rr = r * scale * (k % 2 ? 0.55 : 1) * (0.88 + 0.12 * noise(fx.id + k));
+        pts.push(fx.x + Math.cos(ang) * rr, fx.y + Math.sin(ang) * rr);
+      }
+      g.poly(pts).fill({ color, alpha: a });
+    };
+    star(1.05, 0xff5a1f, alpha * 0.72);
+    star(0.62, 0xffd166, alpha * 0.92);
+    for (let k = 0; k < 2; k++) {
+      const a = elapsed * 1.5 + k * Math.PI + fx.id * 0.2;
+      waveArc(g, fx.x, fx.y, r * 1.06, a, 2.0, 3.4, 0xffd166, alpha * 0.78);
+    }
+    for (let k = 0; k < 8; k++) {
+      const a = k * Math.PI * 2 / 8 + noise(fx.id + k) * 0.4;
+      const d = r * (0.6 + burst * 0.7);
+      g.circle(fx.x + Math.cos(a) * d, fx.y + Math.sin(a) * d, 2.6 + noise(fx.id + k + 3) * 2)
+        .fill({ color: k % 2 ? 0xffe07a : 0xff7a3d, alpha });
+    }
+  }
+}
+
+/** 瞳瞳如火：液态火命中铺开的不规则熔岩涟漪与窜起火舌。 */
+function drawLiquidFireSpread(g: Graphics, fx: RuntimeEffect, alpha: number, elapsed: number): void {
+  const p = 1 - alpha;
+  const r = fx.radius * (0.4 + p * 0.7);
+  const pts: number[] = [];
+  for (let k = 0; k < 14; k++) {
+    const a = k * Math.PI * 2 / 14 + fx.id * 0.2;
+    const rr = r * (0.82 + 0.14 * Math.sin(elapsed * 4 + k + fx.id) + 0.08 * noise(fx.id + k));
+    pts.push(fx.x + Math.cos(a) * rr, fx.y + Math.sin(a) * rr);
+  }
+  g.poly(pts).fill({ color: 0xff5a1f, alpha: alpha * 0.55 })
+    .stroke({ width: 3, color: 0xffd166, alpha: alpha * 0.85 });
+  for (let k = 0; k < 7; k++) {
+    const a = k * Math.PI * 2 / 7 + elapsed * 0.6 + fx.id;
+    const d = r * (0.25 + noise(fx.id + k) * 0.48);
+    const bx = fx.x + Math.cos(a) * d;
+    const by = fx.y + Math.sin(a) * d;
+    const h = 14 + r * 0.5 + Math.sin(elapsed * 16 + k * 2) * 4;
+    g.moveTo(bx - 5, by + 3)
+      .quadraticCurveTo(bx + Math.sin(elapsed * 10 + k) * 4, by - h * 0.55, bx, by - h)
+      .quadraticCurveTo(bx + 6, by - h * 0.4, bx + 5, by + 3)
+      .fill({ color: k % 2 ? 0xff8b2c : 0xff5a1f, alpha });
+  }
+}
+
+/** 初听珠雹：霜灭矢双矢齐发、冰晶尾迹与命中六角冰花。 */
+function drawFrostBolt(g: Graphics, fx: RuntimeEffect, alpha: number, elapsed: number): void {
+  const x2 = fx.x2 ?? fx.x + 40;
+  const y2 = fx.y2 ?? fx.y;
+  const dx = x2 - fx.x;
+  const dy = y2 - fx.y;
+  const len = Math.hypot(dx, dy) || 1;
+  const ux = dx / len;
+  const uy = dy / len;
+  const px = -uy;
+  const py = ux;
+  const p = 1 - alpha;
+  const t = Math.min(1, p * 1.35);
+  for (const side of [-1, 1]) {
+    const off = side * 7;
+    const hx = fx.x + dx * t + px * off;
+    const hy = fx.y + dy * t + py * off;
+    const tx = hx - ux * 34;
+    const ty = hy - uy * 34;
+    g.poly([
+      hx + ux * 15, hy + uy * 15,
+      hx + px * 6.5, hy + py * 6.5,
+      tx, ty,
+      hx - px * 6.5, hy - py * 6.5,
+    ]).fill({ color: 0xe8fcff, alpha })
+      .stroke({ width: 2.2, color: 0x3aa6cc, alpha });
+    for (let s = 1; s <= 3; s++) {
+      const cx = hx - ux * (18 + s * 12);
+      const cy = hy - uy * (18 + s * 12);
+      const sz = 5 - s * 0.8;
+      g.poly([cx, cy - sz * 1.5, cx + sz, cy, cx, cy + sz * 1.5, cx - sz, cy])
+        .fill({ color: 0x9befff, alpha: alpha * (0.8 - s * 0.15) });
+    }
+  }
+  if (p > 0.5) {
+    const s = 7 + (p - 0.5) * 18;
+    for (let k = 0; k < 6; k++) {
+      const a = k * Math.PI / 3 + elapsed * 0.5 + fx.id;
+      g.moveTo(x2, y2)
+        .lineTo(x2 + Math.cos(a) * s, y2 + Math.sin(a) * s)
+        .stroke({ width: 2.6, color: 0xdff8ff, alpha: alpha * 0.9 });
+    }
+  }
+}
+
+/** 寒雾隐楼：冰雾释放瞬间向外翻涌的青白雾团与冰晶棱片。 */
+function drawFrostMist(g: Graphics, fx: RuntimeEffect, alpha: number, elapsed: number): void {
+  const p = 1 - alpha;
+  const r = fx.radius * (0.45 + p * 0.65);
+  g.circle(fx.x, fx.y, r).fill({ color: 0x9befff, alpha: alpha * 0.18 });
+  for (let k = 0; k < 9; k++) {
+    const a = k * Math.PI * 2 / 9 + elapsed * 0.4 + fx.id * 0.3;
+    const d = r * (0.25 + noise(fx.id + k) * 0.52);
+    g.circle(fx.x + Math.cos(a) * d, fx.y + Math.sin(a) * d, r * 0.25)
+      .fill({ color: k % 2 ? 0xdff8ff : 0x9be8ff, alpha: alpha * 0.34 });
+  }
+  for (let k = 0; k < 6; k++) {
+    const a = k * Math.PI * 2 / 6 + elapsed * 0.8;
+    const d = r * (0.4 + p * 0.4);
+    const cx = fx.x + Math.cos(a) * d;
+    const cy = fx.y + Math.sin(a) * d;
+    const s = 5 + p * 3;
+    g.poly([cx, cy - s * 1.5, cx + s * 0.7, cy, cx, cy + s * 1.5, cx - s * 0.7, cy])
+      .fill({ color: 0xf2fdff, alpha })
+      .stroke({ width: 1.6, color: 0x3aa6cc, alpha: alpha * 0.9 });
+  }
+}
+
+/** 细裁春风：大风刃弯月刀光与扫出的强风弧线（明显大于基础风住尘香）。 */
+function drawWindBlade(g: Graphics, fx: RuntimeEffect, alpha: number, elapsed: number): void {
+  const ang = Number(fx.label ?? 0);
+  const p = 1 - alpha;
+  const reach = fx.radius * (0.3 + p * 0.75);
+  const cx = fx.x + Math.cos(ang) * reach * 0.55;
+  const cy = fx.y + Math.sin(ang) * reach * 0.55;
+  const r = Math.max(28, fx.radius * 0.42);
+  const a0 = ang - 1.05;
+  const a1 = ang + 1.05;
+  g.moveTo(cx + Math.cos(a0) * r, cy + Math.sin(a0) * r)
+    .arc(cx, cy, r, a0, a1)
+    .quadraticCurveTo(
+      cx + Math.cos(ang) * r * 0.2, cy + Math.sin(ang) * r * 0.2,
+      cx + Math.cos(a0) * r, cy + Math.sin(a0) * r,
+    )
+    .fill({ color: 0x2ecb8c, alpha: alpha * 0.82 })
+    .stroke({ width: 3.2, color: 0xd8fff0, alpha });
+  for (let k = 0; k < 3; k++) {
+    const a = ang - 0.85 + k * 0.18 + elapsed * 0.6;
+    waveArc(g, cx, cy, r * (1.16 + k * 0.2), a, 1.7, 4.4 - k * 0.7,
+      k === 1 ? 0xffffff : 0x8affd0, alpha * (0.9 - k * 0.16));
+  }
+}
+
+/** 潜潮漩洑：敌人位置水爆喷发（水柱、放射水刺与带缺口水浪弧）。 */
+function drawWaterBurst(g: Graphics, fx: RuntimeEffect, alpha: number, elapsed: number): void {
+  const p = 1 - alpha;
+  const r = fx.radius * (0.42 + p * 0.72);
+  const peak = 22 + r * 0.62;
+  g.poly([
+    fx.x - r * 0.36, fx.y,
+    fx.x - r * 0.12, fx.y - peak * 0.75,
+    fx.x, fx.y - peak,
+    fx.x + r * 0.15, fx.y - peak * 0.62,
+    fx.x + r * 0.36, fx.y,
+  ]).fill({ color: 0x5cc2ff, alpha: alpha * 0.92 })
+    .stroke({ width: 2.4, color: 0xd8f6ff, alpha });
+  for (let k = 0; k < 7; k++) {
+    const a = k * Math.PI * 2 / 7 + elapsed * 0.6 + fx.id;
+    const d = r * (0.72 + noise(fx.id + k) * 0.36);
+    const ex = fx.x + Math.cos(a) * d;
+    const ey = fx.y + Math.sin(a) * d;
+    g.moveTo(fx.x + Math.cos(a) * r * 0.18, fx.y + Math.sin(a) * r * 0.18)
+      .lineTo(ex, ey)
+      .stroke({ width: k % 2 ? 3.2 : 4.4, color: k % 2 ? 0xd8f6ff : 0x2ea6ff, alpha });
+    g.circle(ex, ey, 3.6).fill({ color: 0xd8f6ff, alpha });
+  }
+  for (let k = 0; k < 2; k++) {
+    const a = elapsed * 1.6 + k * Math.PI + fx.id * 0.25;
+    waveArc(g, fx.x, fx.y, r * 0.95, a, 2.1, 3.8, 0x2ea6ff, alpha * 0.82);
+  }
+}
+
+/** 天旋雷动 / 云雷布泽：自天而降的紫白神霄雷柱与落点电光碎屑。 */
+function drawDivineThunder(g: Graphics, fx: RuntimeEffect, alpha: number, elapsed: number): void {
+  const sx = fx.x + Math.sin(elapsed * 2 + fx.id) * 6;
+  const sy = fx.y - 130;
+  const pts: Array<[number, number]> = [[sx, sy]];
+  for (let i = 1; i < 8; i++) {
+    const t = i / 8;
+    const j = Math.sin(elapsed * 52 + i * 3.7 + fx.id) * 10;
+    pts.push([sx + (fx.x - sx) * t + j, sy + (fx.y - sy) * t]);
+  }
+  pts.push([fx.x, fx.y]);
+  const strokePts = (width: number, color: number, a: number): void => {
+    g.moveTo(pts[0][0], pts[0][1]);
+    for (let i = 1; i < pts.length; i++) g.lineTo(pts[i][0], pts[i][1]);
+    g.stroke({ width, color, alpha: a });
+  };
+  strokePts(20, 0x7b3fff, alpha * 0.45);
+  strokePts(8, 0xd9b8ff, alpha);
+  strokePts(3.5, 0xffffff, alpha);
+  for (let k = 0; k < 4; k++) {
+    const i = 1 + k * 2;
+    const [bx, by] = pts[Math.min(i, pts.length - 1)];
+    const ang = (k % 2 ? 0.85 : -0.85) + Math.PI / 2;
+    const fork = Math.sin(elapsed * 38 + k * 4 + fx.id) * 9;
+    g.moveTo(bx, by)
+      .lineTo(bx + Math.cos(ang) * 16 + fork * 0.4, by + Math.sin(ang) * 12)
+      .lineTo(bx + Math.cos(ang) * 28, by + Math.sin(ang) * 22)
+      .stroke({ width: 2.6, color: 0xe6d0ff, alpha: alpha * 0.95 });
+  }
+  for (let k = 0; k < 7; k++) {
+    const a = k * Math.PI * 2 / 7 + elapsed * 2;
+    const d = 8 + (1 - alpha) * 24;
+    g.moveTo(fx.x + Math.cos(a) * d, fx.y + Math.sin(a) * d)
+      .lineTo(fx.x + Math.cos(a) * (d + 8), fx.y + Math.sin(a) * (d + 8))
+      .stroke({ width: 2.6, color: 0xf4e6ff, alpha });
+  }
+}
+
+/** 水似侬愁：内在浪潮每 2s 内爆，水环向内收缩并伴上涌水花。 */
+function drawInnerTideBurst(g: Graphics, fx: RuntimeEffect, alpha: number, elapsed: number): void {
+  const p = 1 - alpha;
+  const r = fx.radius * (1.15 - p * 0.72);
+  for (let k = 0; k < 3; k++) {
+    const a = elapsed * 2 + k * 2.1 + fx.id * 0.25;
+    waveArc(g, fx.x, fx.y, r * (1 - k * 0.17), a, 1.85, 3.6 - k * 0.6,
+      k === 1 ? 0xd8f6ff : 0x2ea6ff, alpha * (0.92 - k * 0.15));
+  }
+  for (let k = 0; k < 6; k++) {
+    const a = k * Math.PI * 2 / 6 + elapsed * 1.5;
+    const d = (1 - p) * fx.radius * 0.72;
+    g.circle(fx.x + Math.cos(a) * d, fx.y + Math.sin(a) * d - p * 14, 3.4)
+      .fill({ color: k % 2 ? 0xd8f6ff : 0x62c6ff, alpha });
+  }
+}
+
 /** 战斗反馈特效：定向枪口、水流喷射、电弧、各元素命中、绳缚、光幕、爆炸与场地增益。 */
 export function drawEffect(
   g: Graphics, fx: RuntimeEffect, col: number, alpha: number, elapsed: number,
@@ -572,6 +845,14 @@ export function drawEffect(
     case 'fieldBuff': drawFieldBuff(g, fx, alpha, elapsed); return;
     case 'collect': drawCollect(g, fx, alpha, elapsed); return;
     case 'spark': drawSpark(g, fx, alpha, elapsed); return;
+    case 'meteorFire': drawMeteorFire(g, fx, alpha, elapsed); return;
+    case 'liquidFire': drawLiquidFireSpread(g, fx, alpha, elapsed); return;
+    case 'frostBolt': drawFrostBolt(g, fx, alpha, elapsed); return;
+    case 'frostMist': drawFrostMist(g, fx, alpha, elapsed); return;
+    case 'windBlade': drawWindBlade(g, fx, alpha, elapsed); return;
+    case 'waterBurst': drawWaterBurst(g, fx, alpha, elapsed); return;
+    case 'divineThunder': drawDivineThunder(g, fx, alpha, elapsed); return;
+    case 'innerTideBurst': drawInnerTideBurst(g, fx, alpha, elapsed); return;
     case 'jet': {
       // 镜水自波：喷射水流带 + 沿途水花
       const x2 = fx.x2 ?? fx.x;
