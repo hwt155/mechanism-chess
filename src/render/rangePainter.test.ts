@@ -24,6 +24,7 @@ const tower = (id: string, rotation = 0): RuntimeTower => ({
   id: 1, defId: id, x: 200, y: 150, rotation, cooldown: 0, cooldownMax: 0,
   facing: 0, pulseTimer: 0, chargeStacks: 0, chargeTimer: 0,
   idleChargeStacks: 0, idleChargeTimer: 0, orbCharge: 0,
+  thunderMasteryStacks: 0, thunderMasteryTimer: 0,
 });
 
 describe('选中机关攻击范围', () => {

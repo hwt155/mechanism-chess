@@ -79,7 +79,7 @@ describe('元素反应注册表（完整玩法开关开启）', () => {
     let ticks = 0;
     let dotDamage = 0;
     const ctx = {
-      enemies: [e], paths: [[[0, 5], [19, 5]]], cellPx: 40,
+      zones: [], enemies: [e], paths: [[[0, 5], [19, 5]]], cellPx: 40,
       control: catalog.progression['endlessMode预留'].controlResist,
       effects: [], nextId: () => 1,
       damage: (target: RuntimeEnemy, raw: number) => {
@@ -110,7 +110,7 @@ describe('护盾克制（完整玩法开关开启）', () => {
     const strong = enemy(undefined, 'geo');
     let kills = 0;
     const ctx = {
-      enemies: [weak, strong], towers: [], projectiles: [], effects: [],
+      zones: [], enemies: [weak, strong], towers: [], projectiles: [], effects: [],
       stats: emptyStats(), paths: [[[0, 5], [19, 5]]], cellPx: 40, focusEnemyId: null,
       rules: FULL_RULES, control: catalog.progression['endlessMode预留'].controlResist,
       emit: () => {}, onKill: () => { kills++; }, onLeak: () => {}, nextId: (() => { let i = 1; return () => i++; })(),
@@ -140,7 +140,7 @@ describe('纯伤害变体开关关闭', () => {
     const combat = new CombatSystem(catalog, DEFAULT_VARIANT_RULES);
     const e = enemy(undefined, 'geo');
     const ctx = {
-      enemies: [e], towers: [], projectiles: [], effects: [],
+      zones: [], enemies: [e], towers: [], projectiles: [], effects: [],
       stats: emptyStats(), paths: [[[0, 5], [19, 5]]], cellPx: 40, focusEnemyId: null,
       rules: DEFAULT_VARIANT_RULES, control: catalog.progression['endlessMode预留'].controlResist,
       emit: () => {}, onKill: () => {}, onLeak: () => {}, nextId: (() => { let i = 1; return () => i++; })(),
@@ -153,7 +153,7 @@ describe('纯伤害变体开关关闭', () => {
   it('主动元素战技开关关闭时施放直接返回 false', () => {
     const combat = new CombatSystem(catalog, DEFAULT_VARIANT_RULES);
     const ctx = {
-      enemies: [enemy()], towers: [], projectiles: [], effects: [],
+      zones: [], enemies: [enemy()], towers: [], projectiles: [], effects: [],
       stats: emptyStats(), paths: [[[0, 5], [19, 5]]], cellPx: 40, focusEnemyId: null,
       rules: DEFAULT_VARIANT_RULES, control: catalog.progression['endlessMode预留'].controlResist,
       emit: () => {}, onKill: () => {}, onLeak: () => {}, nextId: (() => { let i = 1; return () => i++; })(),

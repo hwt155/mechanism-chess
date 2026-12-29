@@ -39,6 +39,7 @@ const tower = (id: string): RuntimeTower => ({
   id: 1, defId: id, x: 200, y: 150, rotation: 0, cooldown: 0, cooldownMax: 0,
   facing: 0, pulseTimer: 0, chargeStacks: 0, chargeTimer: 0,
   idleChargeStacks: 0, idleChargeTimer: 0, orbCharge: 0,
+  thunderMasteryStacks: 0, thunderMasteryTimer: 0,
 });
 const baseFx: RuntimeEffect = {
   id: 1, kind: 'collect', x: 200, y: 150, radius: 90,
@@ -122,7 +123,7 @@ describe('弹道弧线不连回棋盘原点', () => {
         id: 1, towerId: 1, element: kind === 'orb' ? 'electro' : 'anemo',
         damage: 30, mastery: 0, x: 280, y: 190, vx: 60, vy: 40, speed: 100,
         splash: 0, rotatable: false, fanAngle: 0.9, life: 1, kind, targetId: 0,
-        atk: 30, alive: true,
+        atk: 30, age: 0, alive: true,
       };
       drawProjectile(g, p, 0xc79bff, 0.5);
       const cmds = pathCommands(g);

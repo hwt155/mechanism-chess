@@ -118,18 +118,18 @@ describe('灵签战斗行为落地（R1 补齐）', () => {
     expect(t.chargeStacks).toBe(0);
   });
 
-  it('水似侬愁与瞳瞳如火：命中施加内在浪潮 / 液态火场地 DoT', () => {
+  it('水似侬愁与瞳瞳如火：命中生成内在浪潮 / 液态火区域场', () => {
     const tide = setup('water', 'ling_64');
     const h0 = tide.e.hp;
     tide.g.step(1 / 60);
-    expect(tide.e.fieldDots.some((d) => d.source === 'innerTide')).toBe(true);
+    expect(tide.g.zones.some((z) => z.kind === 'innerTide' && z.followEnemyId === tide.e.id)).toBe(true);
     for (let i = 0; i < 60 * 2; i++) tide.g.step(1 / 60);
     expect(tide.e.hp).toBeLessThan(h0);
 
     const fire = setup('fire', 'ling_66');
     fire.g.step(1 / 60);
-    for (let i = 0; i < 40 && fire.e.fieldDots.length === 0; i++) fire.g.step(1 / 60);
-    expect(fire.e.fieldDots.some((d) => d.source === 'liquidFire')).toBe(true);
+    for (let i = 0; i < 40 && fire.g.zones.length === 0; i++) fire.g.step(1 / 60);
+    expect(fire.g.zones.some((z) => z.kind === 'liquidFire')).toBe(true);
   });
 
   it('歌扇萦风与滚雷机关：待机蓄力与追踪能量团', () => {

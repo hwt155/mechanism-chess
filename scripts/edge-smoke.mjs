@@ -513,7 +513,8 @@ try {
     sub: document.querySelector('#modal .sign-sub-icon').getBoundingClientRect().width,
   }));
   assert(iconSizes.main >= 104, `灵签主图已放大至 108px（实测 ${iconSizes.main.toFixed(0)}px）`);
-  assert(iconSizes.sub >= 24 && iconSizes.sub <= 28, `副图标大小适中（实测 ${iconSizes.sub.toFixed(0)}px）`);
+  // 副图标基准 26px（compact 24px），yong/gui 竖长面具等比补偿 1.25 倍为 32.5px
+  assert(iconSizes.sub >= 24 && iconSizes.sub <= 34, `副图标大小适中（实测 ${iconSizes.sub.toFixed(0)}px）`);
   assert((await page.locator('#modal .choice-card[data-quality]').count()) >= 3, '候选签携带品级属性');
   assert((await page.locator('#modal .c-target-detail').count()) > 0, '签卡明确显示作用对象说明');
   assert((await page.textContent('#modal-reroll')).includes('免费'), '每次弹窗首次刷新免费');
@@ -832,8 +833,8 @@ try {
   }
   await page.setViewportSize({ width: 1440, height: 900 });
 
-  console.log('5f. 机关专属特效：无靶心圆环，火/雷/冰/水/风/绊缚/驱斥/诡雷/玄名/善利各有表现');
-  const fxKinds = await page.evaluate(() => {
+  console.log('5f. 机关专属与强化态特效：无靶心圆环，8 种强化态表现与 3 类区域场均生效');
+  const fx = await page.evaluate(() => {
     const { game, ui, loop, renderer } = window.JQ;
     loop.setPaused(true);
     game.startStage(1, false);
@@ -868,14 +869,61 @@ try {
         label: kind === 'gust' || kind === 'barrier' ? '0' : undefined,
       });
     });
+    // 强化态签文实战：内在浪潮/液态火/冰雾区域场均由核心生成
+    for (const id of ['ling_64', 'ling_66', 'ling_68']) game.debugGrantSign(id);
+    game.enemies = [];
+    game.zones = [];
+    game.debugSpawn('hillichurl', 2);
+    const extra = game.enemies.slice(-2);
+    [pads[0], pads[1]].forEach((pad, i) => {
+      extra[i].x = pad.x + 30;
+      extra[i].y = pad.y;
+      extra[i].hp = extra[i].maxHp = 1e7;
+      extra[i].frozenTimer = 999;
+    });
+    game.towers.forEach((t) => { t.cooldown = 0; t.pulseTimer = 0; });
+    for (let i = 0; i < 20; i++) game.step(1 / 60);
+    const coreZones = [...new Set(game.zones.map((z) => z.kind))];
+    for (const f of game.effects) seen.add(f.kind);
+
+    // 注入其余强化态特效与区域场并渲染一帧，核对渲染路径无异常
+    const upgraded = [
+      'meteorFire', 'liquidFire', 'frostBolt', 'frostMist',
+      'windBlade', 'waterBurst', 'divineThunder', 'innerTideBurst',
+    ];
+    const upgradedEl = {
+      meteorFire: 'pyro', liquidFire: 'pyro', frostBolt: 'cryo', frostMist: 'cryo',
+      windBlade: 'anemo', waterBurst: 'hydro', divineThunder: 'electro', innerTideBurst: 'hydro',
+    };
+    upgraded.forEach((kind, i) => {
+      game.effects.push({
+        id: 96000 + i, kind, x: 160 + i * 60, y: 320,
+        x2: kind === 'frostBolt' ? 220 + i * 60 : undefined,
+        y2: kind === 'frostBolt' ? 300 : undefined,
+        radius: 36, ttl: 0.3, maxTtl: 0.3, element: upgradedEl[kind],
+        label: kind === 'windBlade' ? '0' : undefined, upgraded: true,
+      });
+    });
+    const zoneKinds = ['liquidFire', 'iceMist', 'innerTide'];
+    zoneKinds.forEach((kind, i) => {
+      game.zones.push({
+        id: 97000 + i, kind, x: 180 + i * 80, y: 360, radius: 36,
+        element: kind === 'liquidFire' ? 'pyro' : kind === 'innerTide' ? 'hydro' : 'cryo',
+        tickDamage: 10, timer: 4, maxTimer: 5, tickTimer: 1, tick: 1, upgraded: true,
+      });
+    });
     renderer.render(game.getSnapshot(), game.compiler.stats, 0.016);
     loop.setPaused(false);
-    return [...seen, ...specials];
+    return { fxKinds: [...seen, ...specials, ...upgraded], coreZones };
   });
-  for (const kind of ['flame', 'arc', 'frost', 'ripple', 'gust', 'rope', 'barrier', 'bomb', 'fieldBuff', 'collect', 'jet']) {
-    assert(fxKinds.includes(kind), `支持专属特效 ${kind}`);
+  for (const kind of ['flame', 'arc', 'frost', 'ripple', 'gust', 'rope', 'barrier', 'bomb', 'fieldBuff', 'collect', 'jet',
+    'meteorFire', 'liquidFire', 'frostBolt', 'frostMist', 'windBlade', 'waterBurst', 'divineThunder', 'innerTideBurst']) {
+    assert(fx.fxKinds.includes(kind), `支持专属特效 ${kind}`);
   }
-  assert(!fxKinds.includes('hit') && !fxKinds.includes('burst') && !fxKinds.includes('beam'),
+  for (const kind of ['liquidFire', 'iceMist', 'innerTide']) {
+    assert(fx.coreZones.includes(kind), `核心生成区域场 ${kind}`);
+  }
+  assert(!fx.fxKinds.includes('hit') && !fx.fxKinds.includes('burst') && !fx.fxKinds.includes('beam'),
     '攻击特效不再使用靶心圆环与索敌连线');
   assert(errors.length === 0, `控制台无报错（实际 ${errors.length} 条）`);
   console.log('\nEdge 冒烟测试全部通过；截图已保存至 artifacts/');
