@@ -2,7 +2,7 @@ import type { Catalog, ControlResistConfig, EnemyEntry, TowerEntry } from '../..
 import { DEFAULT_VARIANT_RULES, type VariantRules } from '../variant';
 import type {
   AggregateStats, GameEvent, RuntimeEffect, RuntimeEnemy,
-  RuntimeProjectile, RuntimeTower, ShieldState, TowerAggregate,
+  RuntimeProjectile, RuntimeTower, RuntimeZone, ShieldState, TowerAggregate,
 } from '../types';
 import { SpatialHash } from './spatialHash';
 import { ReactionSystem } from './reactions';
@@ -18,6 +18,26 @@ const REPAIR_SILENCE_SEC = 15;
 
 /** 风住尘香扇形攻击半角（与扇面预览、击退、fanAngle=0.9 一致）。 */
 const WIND_FAN_HALF_ANGLE = 0.45;
+
+/** 同时存在的地面/附着区域场软上限，防止叠签与多机关导致帧成本无界增长。 */
+const MAX_ZONES = 32;
+
+/** 同时存在的战斗特效软上限；超出时优先淘汰最旧的伤害浮字。 */
+const MAX_EFFECTS = 480;
+
+/** 创建或刷新持续区域场的参数。 */
+interface ZoneSpec {
+  kind: RuntimeZone['kind'];
+  x: number;
+  y: number;
+  radius: number;
+  tickDamage: number;
+  timer: number;
+  tick: number;
+  upgraded: boolean;
+  ownerTowerId?: number;
+  followEnemyId?: number;
+}
 
 /** 从射程内敌人中筛出位于机关朝向扇面内的目标。 */
 function inFanSector(
@@ -61,6 +81,8 @@ export interface CombatContext {
   towers: RuntimeTower[];
   projectiles: RuntimeProjectile[];
   effects: RuntimeEffect[];
+  /** 地面持续区域场（液态火/冰雾），由 60Hz 固定步长推进。 */
+  zones: RuntimeZone[];
   stats: AggregateStats;
   paths: number[][][];
   cellPx: number;
@@ -137,6 +159,10 @@ export class CombatSystem {
   }
 
   private effect(ctx: CombatContext, e: Omit<RuntimeEffect, 'id'>): void {
+    if (ctx.effects.length >= MAX_EFFECTS) {
+      const idx = ctx.effects.findIndex((x) => x.kind === 'text');
+      ctx.effects.splice(idx < 0 ? 0 : idx, 1);
+    }
     ctx.effects.push({ id: ctx.nextId(), ...e });
   }
 
@@ -152,6 +178,7 @@ export class CombatSystem {
     }
     updateEnemies(dt, ctx);
     this.enemyHash.rebuild(ctx.enemies);
+    this.updateZones(dt, ctx);
     this.updateAuraTowers(dt, ctx);
     this.updateAttackTowers(dt, ctx);
     this.updateBehaviors(dt, ctx);
@@ -296,6 +323,10 @@ export class CombatSystem {
 
       const upgraded = this.isUpgraded(behaviors);
       const fireAngle = def.rotatable ? t.rotation : t.facing;
+      const meta = { atk: baseAtk, behaviors, stacks, defId: def.id, towerId: t.id };
+      // 云雷布泽精通叠层同步作用于该塔常规攻击，而不只作用于周期落雷
+      const fireMastery = agg.masteryLevel
+        + (behaviors.has('thunderRain') ? t.thunderMasteryStacks * (125 / 75) : 0);
       this.effect(ctx, {
         kind: 'muzzle', x: t.x, y: t.y, radius: 18, ttl: 0.16, maxTtl: 0.16,
         element: def.element, upgraded, label: String(fireAngle),
@@ -304,31 +335,65 @@ export class CombatSystem {
       if (def.projectile === 'fan') this.applyWindKnockback(t, def, agg, ctx);
       if (behaviors.has('pullWind')) this.applyWindPull(t, def, agg, ctx);
 
-      if (def.projectile === 'projectile' || def.projectile === 'fan') {
+      if (def.projectile === 'fan') {
+        // 风住尘香：朝向扇面内全部敌人均受风元素范围伤害（风刃弹道仅作视觉表现）
+        for (const e of candidates) {
+          this.applyHit(e, dmg, def.element, fireMastery, 0, ctx, meta);
+        }
+        const isBlade = behaviors.has('windBlade');
+        if (isBlade) {
+          this.effect(ctx, {
+            kind: 'windBlade', x: t.x, y: t.y, radius: range, ttl: 0.34, maxTtl: 0.34,
+            element: def.element, upgraded: true, label: String(fireAngle),
+          });
+        }
+        const speed = 320;
+        ctx.projectiles.push({
+          id: ctx.nextId(), towerId: t.id, element: def.element, damage: 0,
+          mastery: fireMastery, x: t.x, y: t.y,
+          vx: Math.cos(fireAngle) * speed, vy: Math.sin(fireAngle) * speed, speed,
+          splash: 0, rotatable: def.rotatable, fanAngle: 0.9,
+          life: 2.5, kind: isBlade ? 'blade' : 'fan', targetId: 0,
+          atk: baseAtk, age: 0, visualOnly: true, alive: true,
+        });
+      } else if (behaviors.has('fireRain') && def.id === 'fire') {
+        // 飞火乱星：热焰弹自天而降，无视地形阻挡
+        this.effect(ctx, {
+          kind: 'meteorFire', x: target.x, y: target.y, radius: Math.max(48, splash),
+          ttl: 0.28, maxTtl: 0.28, element: def.element, upgraded: true,
+        });
+        this.applyHit(target, dmg, def.element, fireMastery, splash, ctx, meta);
+      } else if (def.projectile === 'projectile') {
         const angle = fireAngle;
-        let speed = def.id === 'bow' ? 520 : def.id === 'ice' ? 420 : 320;
         const isOrb = behaviors.has('chaosOrb');
-        let kind: RuntimeProjectile['kind'] = def.id === 'bow' ? 'arrow'
-          : def.id === 'ice' ? 'ice' : def.projectile === 'fan' ? 'fan' : 'bolt';
-        if (isOrb) kind = 'orb';
-        if (behaviors.has('fireRain') && def.id === 'fire') speed = 420;
+        // 滚雷能量团初速与 updateProjectiles 的成长曲线起点一致，避免首帧突降
+        const speed = isOrb ? 260 : def.id === 'bow' ? 520 : def.id === 'ice' ? 420 : 320;
+        const kind: RuntimeProjectile['kind'] = isOrb ? 'orb'
+          : def.id === 'bow' ? 'arrow' : def.id === 'ice' ? 'ice' : 'bolt';
         ctx.projectiles.push({
           id: ctx.nextId(), towerId: t.id, element: def.element, damage: dmg,
-          mastery: agg.masteryLevel, x: t.x, y: t.y,
+          mastery: fireMastery, x: t.x, y: t.y,
           vx: Math.cos(angle) * speed, vy: Math.sin(angle) * speed, speed,
-          splash: def.projectile === 'fan' ? 0 : splash,
-          rotatable: def.rotatable, fanAngle: def.projectile === 'fan' ? 0.9 : 0,
-          life: 2.5, kind,
-          targetId: isOrb ? target.id : 0,
-          atk: baseAtk,
-          alive: true,
+          splash, rotatable: def.rotatable, fanAngle: 0,
+          life: 2.5, kind, targetId: isOrb ? target.id : 0,
+          atk: baseAtk, age: 0, alive: true,
         });
       } else {
-        // 即时命中：水波喷射水流 / 闪雷电弧（不使用靶心或细索敌连线）
-        if (def.element === 'hydro') {
+        // 即时命中：水波喷射 / 水爆喷发 / 闪雷 / 神霄雷（无靶心或细索敌连线）
+        if (behaviors.has('waterBurst') && def.element === 'hydro') {
+          this.effect(ctx, {
+            kind: 'waterBurst', x: target.x, y: target.y, radius: splash,
+            ttl: 0.42, maxTtl: 0.42, element: def.element, upgraded: true,
+          });
+        } else if (def.element === 'hydro') {
           this.effect(ctx, {
             kind: 'jet', x: t.x, y: t.y, x2: target.x, y2: target.y,
             radius: upgraded ? 8 : 5, ttl: 0.22, maxTtl: 0.22, element: def.element, upgraded,
+          });
+        } else if (behaviors.has('godThunder') && def.element === 'electro') {
+          this.effect(ctx, {
+            kind: 'divineThunder', x: target.x, y: target.y, radius: 34,
+            ttl: 0.45, maxTtl: 0.45, element: def.element, upgraded: true,
           });
         } else if (def.element === 'electro') {
           this.effect(ctx, {
@@ -336,17 +401,27 @@ export class CombatSystem {
             radius: upgraded ? 9 : 6, ttl: 0.24, maxTtl: 0.24, element: def.element, upgraded,
           });
         }
-        this.applyHit(target, dmg, def.element, agg.masteryLevel, splash, ctx, {
-          atk: baseAtk, behaviors, stacks, defId: def.id, towerId: t.id,
+        this.applyHit(target, dmg, def.element, fireMastery, splash, ctx, meta);
+      }
+      if (behaviors.has('frostBolt') && def.id === 'ice') {
+        // 霜灭矢：双矢轨迹与冻结目标高亮
+        this.effect(ctx, {
+          kind: 'frostBolt', x: t.x, y: t.y, x2: target.x, y2: target.y,
+          radius: 18, ttl: 0.32, maxTtl: 0.32, element: 'cryo', upgraded: true,
         });
       }
       if (behaviors.has('extraTarget') || behaviors.has('frostBolt')) {
         const second = selectSecondaryTarget(candidates, target.id);
         if (second) {
-          const bonus = behaviors.has('frostBolt') && second.frozenTimer > 0 ? 2.25 : 0.8;
-          this.applyHit(second, dmg * bonus, def.element, agg.masteryLevel, 0, ctx, {
-            atk: baseAtk, behaviors, stacks, defId: def.id, towerId: t.id,
-          });
+          // 冻结增伤统一由 applyHit 结算，避免额外目标二次乘算
+          const bonus = 0.8;
+          if (behaviors.has('frostBolt') && def.id === 'ice') {
+            this.effect(ctx, {
+              kind: 'frostBolt', x: t.x, y: t.y, x2: second.x, y2: second.y,
+              radius: 18, ttl: 0.32, maxTtl: 0.32, element: 'cryo', upgraded: true,
+            });
+          }
+          this.applyHit(second, dmg * bonus, def.element, fireMastery, 0, ctx, meta);
         }
       }
     }
@@ -416,11 +491,11 @@ export class CombatSystem {
     if (moved) this.enemyHash.rebuild(ctx.enemies);
   }
 
-  /** 灵签周期行为：元素环、冰雾、落雷、目标标记、水泡与蓄雷。 */
+  /** 灵签周期行为：元素环、冰雾区域场、云雷落雷、目标标记、水泡与蓄雷。 */
   private updateBehaviors(dt: number, ctx: CombatContext): void {
     const RING_ELEMENT: Record<string, string> = {
       hydroRing: 'hydro', pyroRing: 'pyro', cryoRing: 'cryo',
-      anemoRing: 'anemo', electroRing: 'electro', iceMist: 'cryo', thunderRain: 'electro',
+      anemoRing: 'anemo', electroRing: 'electro',
     };
     for (const t of ctx.towers) {
       const agg = ctx.stats.towers[t.defId];
@@ -429,52 +504,93 @@ export class CombatSystem {
       const def = this.towerDef(t.defId);
       if (!def) continue;
       const stacks = agg.behaviorStacks ?? {};
+      if (t.thunderMasteryTimer > 0) {
+        t.thunderMasteryTimer -= dt;
+        if (t.thunderMasteryTimer <= 0) t.thunderMasteryStacks = 0;
+      }
       t.pulseTimer -= dt;
       if (t.pulseTimer > 0) continue;
+      // 寒雾隐楼/云雷布泽/集中机关按机关自身冷却周期释放，不因敌人暂时离开而推迟
+      const periodic = behaviors.has('iceMist') || behaviors.has('thunderRain')
+        || behaviors.has('markTarget');
       const radius = behaviors.has('iceMist') ? 110 : 90;
-      const near = this.enemyHash.query(t.x, t.y, radius, this.queryBuf).slice();
-      if (near.length === 0) { t.pulseTimer = 0.5; continue; }
+      const near = this.enemyHash.query(t.x, t.y, radius, this.queryBuf).filter((e) => e.alive);
+      if (!periodic && near.length === 0) { t.pulseTimer = 0.5; continue; }
       t.pulseTimer = behaviors.has('homingBubble')
         ? Math.max(1.5, 5 / (1 + 0.5 * (stacks.homingBubble ?? 1)))
-        : behaviors.has('thunderRain') ? 5 : behaviors.has('iceMist') ? 10 : 20;
+        : behaviors.has('thunderRain') || behaviors.has('markTarget') ? 5
+          : behaviors.has('iceMist') ? 10 : 20;
       const atk = this.attackOf(def, ctx.stats) * (1 + agg.auraBonus);
+      // 云雷布泽：每命中一敌叠 125 点精通（项目 75 精通/级 ≈ +5% 伤害），最多 10 层 10s
+      const mastery = agg.masteryLevel
+        + (behaviors.has('thunderRain') ? t.thunderMasteryStacks * (125 / 75) : 0);
 
       if (behaviors.has('homingBubble')) {
         const target = selectTarget(near, ctx.focusEnemyId);
         if (target) {
           ctx.projectiles.push({
             id: ctx.nextId(), towerId: t.id, element: 'hydro', damage: atk * 0.15 * (stacks.homingBubble ?? 1),
-            mastery: agg.masteryLevel, x: t.x, y: t.y, vx: 0, vy: 0, speed: 260,
+            mastery, x: t.x, y: t.y, vx: 0, vy: 0, speed: 260,
             splash: 0, rotatable: false, fanAngle: 0, life: 3, kind: 'bubble',
-            targetId: target.id, atk, alive: true,
+            targetId: target.id, atk, age: 0, alive: true,
           });
           this.effect(ctx, { kind: 'muzzle', x: t.x, y: t.y, radius: 14, ttl: 0.16, maxTtl: 0.16, element: 'hydro' });
         }
       }
       for (const [behavior, element] of Object.entries(RING_ELEMENT)) {
         if (!behaviors.has(behavior)) continue;
-        const mul = behavior === 'iceMist' ? 0.5 : behavior === 'thunderRain' ? 1.0 : 0.35;
-        if (behavior === 'iceMist') {
-          for (const e of near) this.addFieldDot(e, 'iceMist', 'cryo', atk * mul * (stacks.iceMist ?? 1), 5, 0.5);
-        } else if (behavior === 'thunderRain') {
-          for (const e of near) this.applyHit(e, atk * mul * (stacks.thunderRain ?? 1), element, agg.masteryLevel, 0, ctx);
-          this.effect(ctx, {
-            kind: 'arc', x: t.x, y: t.y, radius, ttl: 0.45, maxTtl: 0.45,
-            element, upgraded: true,
-          });
-        } else {
-          for (const e of near) this.reaction.resolve(e, element, ctx.stats, 0);
-        }
+        for (const e of near) this.reaction.resolve(e, element, ctx.stats, 0);
         this.effect(ctx, {
           kind: elementFxKind(element), x: t.x, y: t.y, radius,
           ttl: 0.5, maxTtl: 0.5, element,
         });
       }
+      if (behaviors.has('iceMist')) {
+        // 寒雾隐楼：机关周围铺开 5s 冰雾区域场，每秒 50% 攻击力冰伤（可叠）
+        this.addZone(ctx, {
+          kind: 'iceMist', x: t.x, y: t.y, radius,
+          tickDamage: atk * 0.5 * (stacks.iceMist ?? 1),
+          timer: 5, tick: 1, upgraded: true, ownerTowerId: t.id,
+        });
+        this.effect(ctx, {
+          kind: 'frostMist', x: t.x, y: t.y, radius,
+          ttl: 0.6, maxTtl: 0.6, element: 'cryo', upgraded: true,
+        });
+      }
+      if (behaviors.has('thunderRain')) {
+        // 云雷布泽：间歇降雷，命中范围内敌人并按命中数叠精通；无敌人时仍降雷以保持周期可见
+        let hitCount = 0;
+        for (const e of near) {
+          this.applyHit(e, atk * (stacks.thunderRain ?? 1), 'electro', mastery, 0, ctx);
+          this.effect(ctx, {
+            kind: 'divineThunder', x: e.x, y: e.y, radius: 28,
+            ttl: 0.42, maxTtl: 0.42, element: 'electro', upgraded: true,
+          });
+          hitCount++;
+        }
+        if (hitCount === 0) {
+          const a = t.pulseTimer * 1.3 + t.id;
+          this.effect(ctx, {
+            kind: 'divineThunder', x: t.x + Math.cos(a) * 24, y: t.y + Math.sin(a) * 24,
+            radius: 28, ttl: 0.42, maxTtl: 0.42, element: 'electro', upgraded: true,
+          });
+        } else {
+          t.thunderMasteryStacks = Math.min(10, t.thunderMasteryStacks + hitCount);
+          t.thunderMasteryTimer = 10;
+        }
+      }
       if (behaviors.has('markTarget')) {
-        const target = selectTarget(near, ctx.focusEnemyId);
+        // 集中机关：每 5s 标记射程内 1 名敌人 15s，受伤 +75%（可叠）
+        const pool = this.enemyHash.query(t.x, t.y, Math.max(radius, computeTowerRange(def, ctx.stats)), this.queryBuf).filter((e) => e.alive);
+        const target = selectTarget(pool, ctx.focusEnemyId);
         if (target) {
-          target.markTimer = 15;
-          target.markBonus = 0.75;
+          const bonus = 0.75 * (stacks.markTarget ?? 1);
+          const sources = target.markSources ?? (target.markSources = []);
+          const own = sources.find((s) => s.towerId === t.id);
+          if (own) { own.timer = 15; own.bonus = bonus; }
+          else sources.push({ towerId: t.id, timer: 15, bonus });
+          target.markBonus = sources.reduce((sum, s) => sum + s.bonus, 0);
+          target.markTimer = sources.reduce((max, s) => Math.max(max, s.timer), 0);
           this.effect(ctx, {
             kind: 'rune', x: target.x, y: target.y, radius: 18, ttl: 0.5, maxTtl: 0.5, element: 'physical',
           });
@@ -483,15 +599,105 @@ export class CombatSystem {
     }
   }
 
-  /** 添加或刷新灵签场地持续伤害（液态火 / 内在浪潮 / 冰雾）。 */
-  private addFieldDot(e: RuntimeEnemy, source: string, element: string, dps: number, timer: number, tick: number): void {
-    const old = e.fieldDots.find((d) => d.source === source);
+  /** 生成或刷新地面/附着区域场：同机关同类型重叠时刷新并取更高伤害，超上限淘汰同类最旧场。 */
+  private addZone(ctx: CombatContext, spec: ZoneSpec): void {
+    const old = ctx.zones.find((z) => {
+      if (z.kind !== spec.kind) return false;
+      if (spec.followEnemyId !== undefined || z.followEnemyId !== undefined) {
+        return spec.followEnemyId !== undefined && z.followEnemyId === spec.followEnemyId;
+      }
+      // 液态火以命中点铺开：同落点刷新，不同落点另起一池，避免永久锚在首次命中点
+      if (spec.kind === 'liquidFire') {
+        return Math.hypot(z.x - spec.x, z.y - spec.y) < 12;
+      }
+      // 冰雾等以机关为中心的场：同机关同类型刷新
+      if (spec.ownerTowerId !== undefined && z.ownerTowerId !== undefined) {
+        return z.ownerTowerId === spec.ownerTowerId;
+      }
+      return Math.hypot(z.x - spec.x, z.y - spec.y) < 12;
+    });
     if (old) {
-      old.dps = Math.max(old.dps, dps);
-      old.timer = Math.max(old.timer, timer);
-    } else {
-      e.fieldDots.push({ source, element, dps, timer, tick });
+      old.x = spec.x;
+      old.y = spec.y;
+      old.tickDamage = Math.max(old.tickDamage, spec.tickDamage);
+      old.timer = Math.max(old.timer, spec.timer);
+      old.maxTimer = Math.max(old.maxTimer, spec.timer);
+      old.radius = Math.max(old.radius, spec.radius);
+      old.upgraded = old.upgraded || spec.upgraded;
+      return;
     }
+    if (ctx.zones.length >= MAX_ZONES) {
+      const idx = ctx.zones.findIndex((z) => z.kind === spec.kind);
+      ctx.zones.splice(idx < 0 ? 0 : idx, 1);
+    }
+    ctx.zones.push({
+      id: ctx.nextId(), kind: spec.kind, x: spec.x, y: spec.y, radius: spec.radius,
+      element: spec.kind === 'liquidFire' ? 'pyro' : spec.kind === 'innerTide' ? 'hydro' : 'cryo',
+      tickDamage: spec.tickDamage, timer: spec.timer, maxTimer: spec.timer,
+      tickTimer: spec.tick, tick: spec.tick, upgraded: spec.upgraded,
+      ownerTowerId: spec.ownerTowerId, followEnemyId: spec.followEnemyId,
+    });
+  }
+
+  /** 60Hz 推进区域场：按 tick 对区域内所有敌人结算伤害、反应与浮字，到期移除。 */
+  private updateZones(dt: number, ctx: CombatContext): void {
+    let killed = false;
+    for (let i = ctx.zones.length - 1; i >= 0; i--) {
+      const z = ctx.zones[i];
+      if (z.followEnemyId !== undefined) {
+        const host = ctx.enemies.find((e) => e.id === z.followEnemyId && e.alive);
+        if (!host) {
+          ctx.zones.splice(i, 1);
+          continue;
+        }
+        z.x = host.x;
+        z.y = host.y;
+      }
+      z.timer -= dt;
+      z.tickTimer -= dt;
+      if (z.tickTimer <= 1e-9) {
+        z.tickTimer += z.tick;
+        const near = this.enemyHash.query(z.x, z.y, z.radius, this.queryBuf).slice();
+        let fxCount = 0;
+        for (const e of near) {
+          if (!e.alive) continue;
+          const outcome = this.reaction.resolve(e, z.element, ctx.stats, z.tickDamage);
+          if (outcome.event) {
+            ctx.emit(outcome.event);
+            this.effect(ctx, {
+              kind: 'reaction', x: e.x, y: e.y, radius: 30,
+              ttl: 0.85, maxTtl: 0.85, element: outcome.reactionId ?? z.element, label: outcome.name,
+            });
+          }
+          const before = e.hp;
+          this.damage(e, z.tickDamage * outcome.multiplier, z.element, ctx, true, outcome.bonusDamage);
+          if (!e.alive) killed = true;
+          const dealt = Math.max(0, before - e.hp);
+          if (dealt > 0) {
+            this.effect(ctx, {
+              kind: 'text', x: e.x, y: e.y - 18, radius: 0,
+              ttl: 0.6, maxTtl: 0.6, element: z.element, label: `-${Math.round(dealt)}`,
+            });
+            // 每跳额外元素命中特效限流，避免多区域场同跳叠加造成特效爆炸
+            if (fxCount < 4) {
+              this.effect(ctx, {
+                kind: elementFxKind(z.element), x: e.x, y: e.y, radius: 10,
+                ttl: 0.22, maxTtl: 0.22, element: z.element,
+              });
+              fxCount++;
+            }
+          }
+        }
+        if (z.kind === 'innerTide') {
+          this.effect(ctx, {
+            kind: 'innerTideBurst', x: z.x, y: z.y, radius: z.radius,
+            ttl: 0.32, maxTtl: 0.32, element: 'hydro', upgraded: true,
+          });
+        }
+      }
+      if (z.timer <= 1e-9) ctx.zones.splice(i, 1);
+    }
+    if (killed) this.enemyHash.rebuild(ctx.enemies);
   }
 
   /** 弹道推进：追踪水泡/能量团、地形阻挡、命中派生。 */
@@ -508,8 +714,13 @@ export class CombatSystem {
           p.vy = (dy / len) * p.speed;
         }
       }
-      // 滚雷机关：每 0.5s 蓄能 +15% 基础伤害，至多 12 层（+180%）
-      if (p.kind === 'orb') p.damage = Math.min(p.atk * 2.8, p.damage + p.atk * 0.15 * dt * 2);
+      p.age += dt;
+      // 滚雷机关：每 0.5s 叠一层超新星 +15% 伤害，至多 12 层，体积与速度同步增长
+      if (p.kind === 'orb') {
+        const supernova = Math.min(12, Math.floor(p.age / 0.5));
+        p.damage = Math.min(p.atk * 2.8, p.damage + p.atk * 0.15 * dt * 2);
+        p.speed = 260 + supernova * 22;
+      }
       p.x += p.vx * dt;
       p.y += p.vy * dt;
       p.life -= dt;
@@ -517,7 +728,10 @@ export class CombatSystem {
         p.alive = false;
         continue;
       }
-      if (ctx.terrainBlocks?.some((b) => Math.hypot(p.x - b.x, p.y - b.y) <= b.r)) {
+      // 仅 towers.json 标记 blockedByTerrain 的实体弹道受地形阻挡（火/冰/弩）；天降热焰弹不进入弹道
+      const owner = ctx.towers.find((t) => t.id === p.towerId);
+      const ownerDef = owner ? this.towerDef(owner.defId) : undefined;
+      if (ownerDef?.blockedByTerrain && ctx.terrainBlocks?.some((b) => Math.hypot(p.x - b.x, p.y - b.y) <= b.r)) {
         this.effect(ctx, { kind: elementFxKind(p.element), x: p.x, y: p.y, radius: 12, ttl: 0.2, maxTtl: 0.2, element: p.element });
         p.alive = false;
         continue;
@@ -525,8 +739,16 @@ export class CombatSystem {
       const near = this.enemyHash.query(p.x, p.y, 18, this.queryBuf);
       const target = selectTarget(near, ctx.focusEnemyId);
       if (!target) continue;
-      const meta = this.metaFor(p.towerId, ctx);
-      this.applyHit(target, p.damage, p.element, p.mastery, p.splash, ctx, meta);
+      if (p.visualOnly) {
+        // 大风刃弹道只作视觉，伤害已在开火时按扇面结算
+        this.effect(ctx, {
+          kind: 'windBlade', x: p.x, y: p.y, radius: 18, ttl: 0.18, maxTtl: 0.18,
+          element: p.element, upgraded: true, label: String(Math.atan2(p.vy, p.vx)),
+        });
+      } else {
+        const meta = this.metaFor(p.towerId, ctx);
+        this.applyHit(target, p.damage, p.element, p.mastery, p.splash, ctx, meta);
+      }
       p.alive = false;
     }
     for (let i = ctx.projectiles.length - 1; i >= 0; i--) {
@@ -538,17 +760,19 @@ export class CombatSystem {
   private applyHit(
     target: RuntimeEnemy, damage: number, element: string,
     mastery: number, splash: number, ctx: CombatContext, meta?: HitMeta | null,
+    aoeCenter?: { x: number; y: number },
   ): void {
     const b = meta?.behaviors ?? new Set<string>();
     const stacks = meta?.stacks ?? {};
     const atk = meta?.atk ?? damage;
     let raw = damage;
-    if (b.has('frostBolt') && target.frozenTimer > 0) raw *= 2.25;
+    if (b.has('frostBolt') && target.frozenTimer > 0) raw *= 1 + 1.25 * (stacks.frostBolt ?? 1);
     if (element !== 'physical' && target.allResDown > 0) raw *= 1 + target.allResDown;
     if (element === 'anemo' && target.anemoResStacks > 0) raw *= 1 + target.anemoResStacks * 0.10;
 
+    const center = aoeCenter ?? target;
     const targets = splash > 0
-      ? this.enemyHash.query(target.x, target.y, splash, this.queryBuf).slice()
+      ? this.enemyHash.query(center.x, center.y, splash, this.queryBuf).slice()
       : [target];
     const reaction = this.reaction.resolve(target, element, ctx.stats, raw);
     if (reaction.event) {
@@ -575,25 +799,31 @@ export class CombatSystem {
       target.defDown = Math.max(target.defDown, 0.15);
       target.defDownTimer = 6;
     }
-    let dealt = 0;
+    const upgraded = this.isUpgraded(b);
     for (const e of targets) {
       const mult = e === target ? reaction.multiplier : 1;
       const masteryMul = 1 + mastery * 0.05;
       const before = e.hp;
       this.damage(e, raw * mult * masteryMul, element, ctx, true, reaction.bonusDamage);
-      if (e === target) dealt = Math.max(0, before - e.hp);
+      const dealt = Math.max(0, before - e.hp);
+      // 区域 AOE 对每个受击敌人都弹出伤害数字与受击反馈，避免「看起来像单体」
+      if (dealt > 0) {
+        this.effect(ctx, {
+          kind: 'text', x: e.x, y: e.y - 18, radius: 0,
+          ttl: 0.65, maxTtl: 0.65, element, label: `-${Math.round(dealt)}`,
+        });
+        if (e !== target) {
+          this.effect(ctx, {
+            kind: elementFxKind(element), x: e.x, y: e.y, radius: 12,
+            ttl: 0.22, maxTtl: 0.22, element, upgraded: false,
+          });
+        }
+      }
     }
-    const upgraded = this.isUpgraded(b);
     this.effect(ctx, {
-      kind: elementFxKind(element), x: target.x, y: target.y,
+      kind: elementFxKind(element), x: center.x, y: center.y,
       radius: Math.max(12, splash || 16), ttl: 0.34, maxTtl: 0.34, element, upgraded,
     });
-    if (dealt > 0) {
-      this.effect(ctx, {
-        kind: 'text', x: target.x, y: target.y - 18, radius: 0,
-        ttl: 0.65, maxTtl: 0.65, element, label: `-${Math.round(dealt)}`,
-      });
-    }
 
     // ── 命中派生灵签行为 ──
     if (b.has('chillSlow') && element === 'cryo') {
@@ -616,12 +846,28 @@ export class CombatSystem {
       }
     }
     if (b.has('innerTide') && element === 'hydro') {
-      this.addFieldDot(target, 'innerTide', 'hydro', atk * 0.75 * (stacks.innerTide ?? 1) / 12, 12, 2);
+      // 水似侬愁：命中敌人附着内在浪潮 12s，每 2s 内爆一次水元素范围伤害（总计 75% 攻击力，可叠）
+      this.addZone(ctx, {
+        kind: 'innerTide', x: target.x, y: target.y, radius: 42,
+        tickDamage: atk * 0.75 * (stacks.innerTide ?? 1) / 6,
+        timer: 12, tick: 2, upgraded, ownerTowerId: meta?.towerId,
+        followEnemyId: target.id,
+      });
+      this.effect(ctx, {
+        kind: 'innerTideBurst', x: target.x, y: target.y, radius: 30,
+        ttl: 0.32, maxTtl: 0.32, element: 'hydro', upgraded: true,
+      });
     }
     if (b.has('liquidFire') && element === 'pyro') {
-      this.addFieldDot(target, 'liquidFire', 'pyro', atk * 0.30 * (stacks.liquidFire ?? 1), 5, 0.5);
+      // 瞳瞳如火：命中点铺开持续 5s 的液态火池，区域内敌人每秒吃 30% 攻击力火伤
+      this.addZone(ctx, {
+        kind: 'liquidFire', x: target.x, y: target.y, radius: 36,
+        tickDamage: atk * 0.30 * (stacks.liquidFire ?? 1),
+        timer: 5, tick: 1, upgraded, ownerTowerId: meta?.towerId,
+      });
       this.effect(ctx, {
-        kind: 'flame', x: target.x, y: target.y, radius: 22, ttl: 0.4, maxTtl: 0.4, element: 'pyro', upgraded: true,
+        kind: 'liquidFire', x: target.x, y: target.y, radius: 36,
+        ttl: 0.45, maxTtl: 0.45, element: 'pyro', upgraded: true,
       });
     }
     if (b.has('homingBubble') && this.isSmallEnemy(target)) {
@@ -716,7 +962,7 @@ export class CombatSystem {
         ctx.emit({ type: 'attack', tower: 'mine', element: def.element, x: t.x, y: t.y });
         const atk = this.attackOf(def, ctx.stats);
         const before = ctx.enemies.length;
-        this.applyHit(target, atk, def.element, 0, def.splash ?? 70, ctx);
+        this.applyHit(target, atk, def.element, 0, def.splash ?? 70, ctx, null, { x: t.x, y: t.y });
         this.effect(ctx, { kind: 'bomb', x: t.x, y: t.y, radius: def.splash ?? 70, ttl: 0.45, maxTtl: 0.45, element: 'pyro', upgraded: true });
         this.effect(ctx, { kind: 'flame', x: t.x, y: t.y, radius: 36, ttl: 0.5, maxTtl: 0.5, element: 'pyro', upgraded: true });
         if (ctx.stats.towers.mine?.behaviors?.has('reexplode') && ctx.enemies.length < before) {

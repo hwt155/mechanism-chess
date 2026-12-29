@@ -96,22 +96,21 @@ export function updateEnemies(dt: number, ctx: CombatContext): void {
       e.anemoResTimer -= dt;
       if (e.anemoResTimer <= 0) e.anemoResStacks = 0;
     }
-    for (let i = e.fieldDots.length - 1; i >= 0; i--) {
-      const dot = e.fieldDots[i];
-      dot.timer -= dt;
-      dot.tick -= dt;
-      if (dot.tick <= 0) {
-        dot.tick = 0.5;
-        ctx.damage?.(e, dot.dps * 0.5, dot.element, false);
-      }
-      if (dot.timer <= 0 || !e.alive) e.fieldDots.splice(i, 1);
-    }
+    // 液态火/冰雾/内在浪潮的场地跳伤已统一由 CombatSystem.updateZones() 按 RuntimeZone 结算；
+    // e.fieldDots 仅保留类型与渲染兼容，不再在敌人步进中重复 tick。
     if (!e.alive) continue;
     if (e.physResistTimer > 0) {
       e.physResistTimer -= dt;
       if (e.physResistTimer <= 0) e.physResistDown = 0;
     }
-    if (e.markTimer > 0) {
+    if (e.markSources && e.markSources.length > 0) {
+      for (let i = e.markSources.length - 1; i >= 0; i--) {
+        e.markSources[i].timer -= dt;
+        if (e.markSources[i].timer <= 0) e.markSources.splice(i, 1);
+      }
+      e.markBonus = e.markSources.reduce((sum, s) => sum + s.bonus, 0);
+      e.markTimer = e.markSources.reduce((max, s) => Math.max(max, s.timer), 0);
+    } else if (e.markTimer > 0) {
       e.markTimer -= dt;
       if (e.markTimer <= 0) e.markBonus = 0;
     }

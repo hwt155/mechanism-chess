@@ -3,10 +3,9 @@ import type { Registry } from '../registry';
 import type { VariantRules } from '../variant';
 import type {
   AggregateStats, GameEvent, RuntimeEffect, RuntimeEnemy,
-  RuntimeProjectile, RuntimeTower,
+  RuntimeProjectile, RuntimeTower, RuntimeZone,
 } from '../types';
-import type { CombatSystem } from './combat';
-import type { CombatContext } from './combat';
+import type { CombatSystem, CombatContext, TerrainBlock } from './combat';
 import { resolveStagePaths } from './mapGeometry';
 
 /** 构造战斗上下文所需的最小对局状态；由 GameCore 实现。 */
@@ -21,6 +20,9 @@ export interface CombatHost {
   towers: RuntimeTower[];
   projectiles: RuntimeProjectile[];
   effects: RuntimeEffect[];
+  zones: RuntimeZone[];
+  /** 圆形地形阻挡体，由关卡或扩展注入；默认空数组。 */
+  terrainBlocks?: TerrainBlock[];
   /** 当前集火目标 ID；null 表示按血量最少索敌。 */
   focusEnemyId: number | null;
   /** 当前变体规则（反应 / 护盾 / 主动战技开关）。 */
@@ -38,6 +40,8 @@ export function createCombatContext(host: CombatHost): CombatContext {
     towers: host.towers,
     projectiles: host.projectiles,
     effects: host.effects,
+    zones: host.zones,
+    terrainBlocks: host.terrainBlocks ?? [],
     stats: host.compilerStats,
     paths: resolveStagePaths(host.registry, host.stage, host.endless),
     cellPx: host.catalog.maps.meta.grid!.cellPx,

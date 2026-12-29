@@ -3,7 +3,7 @@ import { AUTO_START_DELAY, AUTO_START_DELAY_MAX, AUTO_START_DELAY_MIN } from './
 import { DEFAULT_VARIANT_RULES, type VariantRules } from './variant';
 import { Registry } from './registry';
 import { ModifierCompiler } from './modifiers/compiler';
-import { CombatSystem } from './systems/combat';
+import { CombatSystem, type TerrainBlock } from './systems/combat';
 import { createCombatContext } from './systems/context';
 import { castSkill, selectSkill, skillRadius, tickCooldowns } from './systems/skill';
 import { createSnapshot } from './snapshot';
@@ -24,7 +24,7 @@ import { SignFlow, type SignFlowState } from './signFlow';
 import { DebugActions, type DebugHost } from './debug';
 import type {
   AggregateStats, GameEvent, GamePhase, GameSnapshot, GameStats,
-  RuntimeEffect, RuntimeEnemy, RuntimeProjectile, RuntimeTower, SignChoice,
+  RuntimeEffect, RuntimeEnemy, RuntimeProjectile, RuntimeTower, RuntimeZone, SignChoice,
 } from './types';
 
 export {
@@ -65,6 +65,9 @@ export class GameCore implements TowerState, SignFlowState, DebugHost {
   enemies: RuntimeEnemy[] = [];
   projectiles: RuntimeProjectile[] = [];
   effects: RuntimeEffect[] = [];
+  zones: RuntimeZone[] = [];
+  /** 圆形地形阻挡体（由地图/扩展注入，仅阻挡 towers.json 标记 blockedByTerrain 的实体弹道）。 */
+  terrainBlocks: TerrainBlock[] = [];
   selectedSigns: SignEntry[] = [];
   signChoices: SignChoice[] = [];
   bannedElements: string[] = [];
@@ -146,6 +149,7 @@ export class GameCore implements TowerState, SignFlowState, DebugHost {
       for (const e of this.enemies) e.shield = null;
     }
     this.effects = this.effects.filter((f) => f.kind !== 'reaction');
+    this.zones = [];
     this.emit({ type: 'message', text: this.rules.enableReactions ? '已启用元素玩法' : '已关闭元素玩法（纯伤害）' });
   }
 
@@ -336,6 +340,7 @@ export class GameCore implements TowerState, SignFlowState, DebugHost {
   /** 清理波次结束后的残留特效、弹道与集火锁定。 */
   clearTransient(): void {
     this.effects = [];
+    this.zones = [];
     this.projectiles = [];
     this.activeSkill = null;
     this.focusEnemyId = null;

@@ -15,6 +15,8 @@ export function returnToMenu(game: GameCore): void {
   game.enemies = [];
   game.projectiles = [];
   game.effects = [];
+  game.zones = [];
+  game.terrainBlocks = [];
   game.signChoices = [];
   game.activeSkill = null;
   game.focusEnemyId = null;
@@ -59,6 +61,8 @@ export function startStage(game: GameCore, stageNo: number, endless = false): vo
   game.enemies = [];
   game.projectiles = [];
   game.effects = [];
+  game.zones = [];
+  game.terrainBlocks = [];
   game.selectedSigns = [];
   game.signChoices = [];
   game.skillCooldowns = {};

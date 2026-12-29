@@ -125,6 +125,8 @@ export interface RuntimeEnemy {
   defAdd: number;
   markTimer: number;
   markBonus: number;
+  /** 集中机关多来源标记：不同机关分别计时与叠加，同机关刷新不重复累加。 */
+  markSources?: Array<{ towerId: number; timer: number; bonus: number }>;
   defDownTimer: number;
   defDown: number;
   coreDamageAdd: number;
@@ -154,6 +156,9 @@ export interface RuntimeTower {
   idleChargeTimer: number;
   /** 滚雷机关：追踪能量团连续蓄能时间与伤害倍率。 */
   orbCharge: number;
+  /** 云雷布泽：按命中敌人数叠加的精通层数与持续时间。 */
+  thunderMasteryStacks: number;
+  thunderMasteryTimer: number;
 }
 
 export interface RuntimeProjectile {
@@ -171,11 +176,15 @@ export interface RuntimeProjectile {
   rotatable: boolean;
   fanAngle: number;
   life: number;
-  kind: 'bolt' | 'arrow' | 'ice' | 'fan' | 'bubble' | 'orb' | 'instant';
+  kind: 'bolt' | 'arrow' | 'ice' | 'fan' | 'blade' | 'bubble' | 'orb' | 'instant';
   /** 追踪目标（兴波水泡 / 滚雷能量团），0 表示直线弹道。 */
   targetId: number;
   /** 发射时基础攻击力，用于命中派生霜爆/爆弹/液态火等二次伤害。 */
   atk: number;
+  /** 已飞行时长，用于混沌能量团体积与速度成长。 */
+  age: number;
+  /** 仅在开火时已按扇面结算伤害，弹道只作视觉表现（大风刃）。 */
+  visualOnly?: boolean;
   alive: boolean;
 }
 
@@ -189,7 +198,10 @@ export interface RuntimeEffect {
     // 绳索 / 光幕墙 / 炸弹爆炸 / 玄名向上增益箭头 / 善利货币回吸 / 物理火星 / 水流喷射 / 符印
     | 'flame' | 'arc' | 'frost' | 'ripple' | 'gust' | 'rope' | 'barrier'
     | 'bomb' | 'fieldBuff' | 'collect' | 'spark' | 'jet' | 'rune'
-    | 'coreRestore';
+    | 'coreRestore'
+    // 灵签强化态专属表现：天降热焰弹/液态火/霜灭矢/冰雾/大风刃/水爆/神霄雷/内在浪潮
+    | 'meteorFire' | 'liquidFire' | 'frostBolt' | 'frostMist' | 'windBlade'
+    | 'waterBurst' | 'divineThunder' | 'innerTideBurst';
   x: number;
   y: number;
   /** 连线类特效终点坐标（beam / link）。 */
@@ -202,6 +214,29 @@ export interface RuntimeEffect {
   label?: string;
   /** 质变灵签触发的强化样式标记。 */
   upgraded?: boolean;
+}
+
+/** 地面/附着持续区域场（液态火 / 冰雾 / 内在浪潮）：按 60Hz 固定步长对区域内所有敌人结算伤害。 */
+export interface RuntimeZone {
+  id: number;
+  kind: 'liquidFire' | 'iceMist' | 'innerTide';
+  x: number;
+  y: number;
+  radius: number;
+  element: 'pyro' | 'cryo' | 'hydro';
+  /** 每次跳伤伤害（非 DPS）。 */
+  tickDamage: number;
+  /** 剩余总时长与初始时长（用于淡入淡出）。 */
+  timer: number;
+  maxTimer: number;
+  /** 距下次跳伤的剩余秒数。 */
+  tickTimer: number;
+  tick: number;
+  upgraded: boolean;
+  /** 生成该区域场的机关 id；同机关同类型重复触发时刷新而非叠加。 */
+  ownerTowerId?: number;
+  /** 内在浪潮附着的敌人 id；存活时随敌人移动，并在内爆时结算范围伤害。 */
+  followEnemyId?: number;
 }
 
 export interface PendingSpawn {
@@ -255,6 +290,8 @@ export interface GameSnapshot {
   enemies: RuntimeEnemy[];
   projectiles: RuntimeProjectile[];
   effects: RuntimeEffect[];
+  /** 地面持续区域场（液态火 / 冰雾），供渲染层逐帧绘制。 */
+  zones: RuntimeZone[];
   selectedSigns: SignEntry[];
   signChoices: SignChoice[];
   bannedElements: string[];

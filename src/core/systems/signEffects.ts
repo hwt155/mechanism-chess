@@ -139,7 +139,11 @@ export function signToModifiers(
   const flat = /\+(\d+)(?=[^\d%])/.exec(e);
   const flatVal = flat ? Number(flat[1]) : 0;
 
-  if (e.includes('伤害') && pctVal > 0) {
+  // 质变橙签的伤害倍率由 combat.ts 对应行为分支唯一结算，避免通用解析二次乘算
+  const BEHAVIOR_MULTIPLIER_EXCLUDE = new Set([
+    'ling_63', 'ling_65', 'ling_67', 'ling_72', 'ling_74',
+  ]);
+  if (e.includes('伤害') && pctVal > 0 && !BEHAVIOR_MULTIPLIER_EXCLUDE.has(id)) {
     out.push(m(id, 'stat', 'atkMul', pctVal, target ? 'tower' : 'all', target));
   }
   if (e.includes('影响范围') && pctVal > 0) {
