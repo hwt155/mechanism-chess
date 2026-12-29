@@ -95,7 +95,7 @@ export function buildRuntimeEnemy(spawn: SpawnRequest, ctx: SpawnContext): Runti
     healRadius: def.healRadius ?? 120, healAuraTimer: 0, healFloatTimer: 0, healFloatAccum: 0,
     regenPerSec: mod.regenPerSec, defAdd: mod.defAdd + stats.enemyDefAdd,
     markTimer: 0, markBonus: 0, defDownTimer: 0, defDown: 0,
-    coreDamageAdd: mod.coreDamageAdd + (spawn.leakDamage ?? 0) + stats.leakDamageAdd, shieldMul: mod.shieldMul,
+    coreDamageAdd: mod.coreDamageAdd + (spawn.leakDamage ?? def.leakDamage ?? 0) + stats.leakDamageAdd, shieldMul: mod.shieldMul,
     talents, alive: true, reachedCore: false,
   };
 }

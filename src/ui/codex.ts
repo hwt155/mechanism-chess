@@ -123,7 +123,7 @@ export function codexEnemyCardHtml(
     enemyWeaknessHtml(catalog, e.shield),
     statRow('击杀奇术点', `+${e.points}`),
     statRow('击杀灵签经验', `+${e.signExp ?? 10}`),
-    statRow('漏怪扣完整值', `${e.leakDamage ?? 1}`),
+    statRow('漏怪扣完整值', `${1 + (e.leakDamage ?? 0)}`),
   ];
   if (e.healRatio !== undefined) {
     rows.push(statRow('天赋', `治疗光环（每 ${e.healInterval ?? 15}s 释放，持续 ${e.healDuration ?? 5}s，为半径 ${e.healRadius ?? 120}px（3 格）内敌军（含自身）回复总计 ${Math.round(e.healRatio * 100)}% 生命）`));

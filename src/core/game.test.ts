@@ -157,6 +157,28 @@ describe('无限模式随机换图', () => {
   });
 });
 
+describe('剧情首领漏怪伤害', () => {
+  it('按 enemies.json 的 leakDamage 扣完整值', () => {
+    const game = new GameCore(catalog, rng(), memoryStore());
+    game.startStage(2);
+    const bossId = catalog.maps.stages.find((s) => s.stage === 2)!.boss;
+    expect(catalog.enemies.enemies.find((e) => e.id === bossId)?.leakDamage).toBe(2);
+    game.spawnEnemy({ enemyId: bossId, pathIndex: 0, hpMul: 1, talents: [], controlTier: 'major' });
+    const boss = game.enemies[0];
+    expect(boss.coreDamageAdd).toBe(2);
+    const before = game.coreHp;
+    game.onLeak(boss);
+    expect(before - game.coreHp).toBe(3);
+
+    game.spawnEnemy({ enemyId: 'miniBrute', pathIndex: 0, hpMul: 1, talents: [] });
+    const mini = game.enemies[1];
+    expect(mini.coreDamageAdd).toBe(1);
+    const afterBoss = game.coreHp;
+    game.onLeak(mini);
+    expect(afterBoss - game.coreHp).toBe(2);
+  });
+});
+
 describe('102 枚灵妙签声明式映射', () => {
   it('每枚签都映射到至少一条 Modifier', () => {
     for (const sign of catalog.signs.signs) {

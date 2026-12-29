@@ -55,6 +55,7 @@ describe('图鉴条目与关联灵签', () => {
       expect(html).toContain(`preview:${enemy.id}`);
       expect(html).toContain(enemy.name);
       expect(html).toContain(`<span>生命</span><b>${enemy.hp}</b>`);
+      expect(html).toContain(`<span>漏怪扣完整值</span><b>${1 + (enemy.leakDamage ?? 0)}</b>`);
     }
     expect(codexWeaknessHint(catalog)).toContain('岩盾');
     expect(codexEnemyCardHtml(catalog, catalog.enemies.enemies.find((e) => e.id === 'shaman')!, () => 'preview:shaman'))
