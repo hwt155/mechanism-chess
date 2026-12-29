@@ -18,7 +18,7 @@ agent_created: true
 
 ### 2. 新建独立 AI 测试角色 review
 
-必须**启动一个新的独立子代理（AI 测试角色）**审查本次改动，不得由实施者自审代替：
+询问用户是否需要测试，答道需要后，**启动一个新的独立子代理（AI 测试角色）**审查本次改动，不得由实施者自审代替：
 
 - 使用 `Agent` 工具，按 `assets/qa-agent-prompt.md` 填充本次需求、验收标准、改动文件清单与工作区路径，生成自包含 prompt；
 - 审查依据为 `references/qa-review-checklist.md` 与 `.workbuddy/skills/jgqt-dev/SKILL.md`；
