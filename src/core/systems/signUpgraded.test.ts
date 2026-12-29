@@ -287,7 +287,7 @@ describe('橙签签文倍率唯一结算、区域场与地形回归', () => {
     expect(g.zones.filter((z) => z.kind === 'iceMist').length).toBe(1);
     // 模拟多机关铺场至软上限，再触发新机关区域场时淘汰同类最旧场
     g.zones = g.zones.filter((z) => z.ownerTowerId !== t.id);
-    for (let i = 0; i < 32; i++) {
+    for (let i = 0; i < 24; i++) {
       g.zones.push({ ...first, id: 10000 + i, ownerTowerId: 9000 + i });
     }
     const originalId = t.id;
@@ -295,7 +295,7 @@ describe('橙签签文倍率唯一结算、区域场与地形回归', () => {
       t.id = 90000 + k;
       t.pulseTimer = 0;
       g.step(1 / 60);
-      expect(g.zones.length).toBe(32);
+      expect(g.zones.length).toBe(20);
     }
     t.id = originalId;
     expect(g.zones.some((z) => z.id === 10000)).toBe(false);
@@ -351,5 +351,88 @@ describe('橙签签文倍率唯一结算、区域场与地形回归', () => {
     for (let i = 0; i < 60 * 16; i++) g.step(1 / 60);
     expect(es[0].markBonus).toBe(0);
     expect(es[0].markSources?.length ?? 0).toBe(0);
+  });
+
+  it('多区域场与多敌同跳时特效总量受软上限保护', () => {
+    const { g } = setup('ice', ['ling_68'], 1, { offset: 300 });
+    g.step(1 / 60);
+    const zone = g.zones.find((z) => z.kind === 'iceMist')!;
+    while (g.zones.length < 20) g.zones.push({ ...zone, id: 20000 + g.zones.length });
+    g.debugSpawn('hillichurl', 120);
+    for (const e of g.enemies) {
+      e.x = zone.x;
+      e.y = zone.y;
+      e.hp = e.maxHp = 1e9;
+      e.frozenTimer = 999;
+    }
+    for (const z of g.zones) z.tickTimer = 1 / 60;
+    g.step(1 / 60);
+    expect(g.effects.length).toBeLessThanOrEqual(180);
+  });
+
+  it('同敌短时多跳伤害合并为一个浮字，实际扣血不变', () => {
+    const { g, es } = setup('ice', ['ling_68'], 1, { offset: 300 });
+    g.step(1 / 60);
+    const zone = g.zones.find((z) => z.kind === 'iceMist')!;
+    g.zones = [zone];
+    g.effects = [];
+    es[0].x = zone.x;
+    es[0].y = zone.y;
+    es[0].hp = es[0].maxHp = 1e9;
+    es[0].speed = 0;
+    es[0].frozenTimer = 999;
+    zone.tick = 0.1;
+    zone.tickTimer = 1 / 60;
+    zone.timer = 5;
+    for (let i = 0; i < 16; i++) g.step(1 / 60); // 0.267s：2~3 跳伤害 + 1 次 0.22s 窗口到期
+    const texts = g.effects.filter((f) => f.kind === 'text' && f.label?.startsWith('-'));
+    expect(texts.length).toBe(1);
+    // 已弹出数字 + 当前窗口尚未到期的累计 = 实际总扣血，合并显示不丢伤害
+    expect(Math.round(Number(texts[0].label!.slice(1)) + (es[0].floatAccum ?? 0)))
+      .toBe(Math.round(1e9 - es[0].hp));
+  });
+
+  it('敌人死亡时立即弹出累计伤害浮字，不丢失最后一跳数字', () => {
+    const { g, es } = setup('ice', ['ling_68'], 1, { offset: 300 });
+    g.step(1 / 60);
+    const zone = g.zones.find((z) => z.kind === 'iceMist')!;
+    g.zones = [zone];
+    g.effects = [];
+    es[0].x = zone.x;
+    es[0].y = zone.y;
+    es[0].hp = es[0].maxHp = zone.tickDamage * 1.5;
+    es[0].speed = 0;
+    es[0].frozenTimer = 999;
+    zone.tick = 0.1;
+    zone.tickTimer = 1 / 60;
+    zone.timer = 5;
+    for (let i = 0; i < 8 && es[0].alive; i++) g.step(1 / 60);
+    expect(es[0].alive).toBe(false);
+    const texts = g.effects.filter((f) => f.kind === 'text' && f.label?.startsWith('-'));
+    expect(texts.length).toBe(1);
+    expect(Number(texts[0].label!.slice(1))).toBeGreaterThan(0);
+  });
+
+  it('特效总量超限时优先淘汰旧浮字且新特效仍可入池', () => {
+    const { g } = setup('ice', ['ling_68'], 1, { offset: 300, rules: FULL_RULES });
+    g.step(1 / 60);
+    g.effects = Array.from({ length: 180 }, (_, i) => ({
+      id: 30000 + i, kind: 'text' as const, x: 100, y: 100, radius: 0,
+      ttl: 0.6, maxTtl: 0.6, element: 'pyro', label: `-${i}`,
+    }));
+    // 通过核心 effect() 路径新增非浮字特效，验证超限优先淘汰旧浮字
+    g.combat.castSkill('pyro', 120, 120, 60, createCombatContext(g));
+    expect(g.effects.length).toBe(180);
+    expect(g.effects.some((f) => f.kind === 'skill')).toBe(true);
+    expect(g.effects.some((f) => f.id === 30000)).toBe(false);
+  });
+
+  it('护盾吸收高频命中时「盾」字节流且护盾扣减不变', () => {
+    const { g, es } = setup('fire', [], 1, { offset: 300, rules: FULL_RULES });
+    const ctx = createCombatContext(g);
+    es[0].shield = { element: 'pyro', hp: 10000, maxHp: 10000 };
+    for (let i = 0; i < 10; i++) g.combat.damage(es[0], 100, 'cryo', ctx);
+    expect(g.effects.filter((f) => f.kind === 'text' && f.label === '盾').length).toBe(1);
+    expect(es[0].shield!.hp).toBeCloseTo(10000 - 10 * 25, 3);
   });
 });
