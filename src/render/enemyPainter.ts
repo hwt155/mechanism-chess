@@ -120,7 +120,9 @@ export function drawEnemy(
   if (e.anemoResStacks > 0) {
     for (let k = 0; k < e.anemoResStacks; k++) {
       const a = -Math.PI / 2 + k * 0.7;
-      g.arc(e.x, e.y, r + 7, a, a + 0.45).stroke({ width: 2, color: 0x6ee5b8, alpha: 0.85 });
+      g.moveTo(e.x + Math.cos(a) * (r + 7), e.y + Math.sin(a) * (r + 7))
+        .arc(e.x, e.y, r + 7, a, a + 0.45)
+        .stroke({ width: 2, color: 0x6ee5b8, alpha: 0.85 });
     }
   }
   for (const dot of e.fieldDots) {

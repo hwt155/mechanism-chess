@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { Graphics } from 'pixi.js';
-import type { RuntimeEffect, RuntimeTower } from '../core/types';
+import type { RuntimeEffect, RuntimeProjectile, RuntimeTower } from '../core/types';
 import { catalog } from '../data/catalog';
-import { drawEffect, drawTowerAura, drawTowerSilence } from './combatFx';
+import { drawEffect, drawProjectile, drawTowerAura, drawTowerSilence } from './combatFx';
 
 interface PathCommand {
   action: string;
@@ -50,8 +50,10 @@ describe('善利货币特效与玄名增益箭头', () => {
     const g = new Graphics();
     drawTowerAura(g, tower('collect'), defOf('collect'), 0.5, 90);
     const cmds = pathCommands(g);
-    expect(cmds.filter((c) => c.action === 'circle').length).toBeGreaterThanOrEqual(7);
-    expect(cmds.filter((c) => c.action === 'arc').length).toBeGreaterThanOrEqual(6);
+    // 常驻法阵粒子减半：范围底圆 + 3 枚回吸金币 + 3 段弧 + 4 枚菱形金币（fill/stroke 各记一次路径）
+    expect(cmds.filter((c) => c.action === 'circle').length).toBe(8);
+    expect(cmds.filter((c) => c.action === 'arc').length).toBe(3);
+    expect(cmds.filter((c) => c.action === 'poly').length).toBe(8);
     expect(cmds.some((c) => c.action === 'ellipse')).toBe(false);
     expect(cmds.some(isUpArrow)).toBe(false);
   });
@@ -61,8 +63,10 @@ describe('善利货币特效与玄名增益箭头', () => {
       const g = new Graphics();
       drawEffect(g, fx, 0x8affb0, 0.6, 0.5);
       const cmds = pathCommands(g);
-      expect(cmds.filter((c) => c.action === 'circle').length).toBeGreaterThanOrEqual(5);
-      expect(cmds.filter((c) => c.action === 'arc').length).toBeGreaterThanOrEqual(4);
+      // 命中特效粒子减半：1 个柔光底圆 + 3/4 枚金币（fill/stroke 各记一次）+ 2 段弧 + 4 枚花瓣
+      expect(cmds.filter((c) => c.action === 'circle').length).toBe(fx.upgraded ? 9 : 7);
+      expect(cmds.filter((c) => c.action === 'arc').length).toBe(2);
+      expect(cmds.filter((c) => c.action === 'ellipse').length).toBe(4);
       expect(cmds.some(isUpArrow)).toBe(false);
     }
   });
@@ -107,5 +111,31 @@ describe('长 CD 机关静默状态', () => {
     const style = (fills[0].data as { style?: { color?: number; alpha?: number } }).style;
     expect(style?.color).toBe(0x000000);
     expect(style?.alpha).toBeCloseTo(0.55);
+  });
+});
+
+describe('弹道弧线不连回棋盘原点', () => {
+  it('滚雷能量团与风刃的每段弧前均显式 moveTo 到弧起点', () => {
+    for (const kind of ['orb', 'fan'] as const) {
+      const g = new Graphics();
+      const p: RuntimeProjectile = {
+        id: 1, towerId: 1, element: kind === 'orb' ? 'electro' : 'anemo',
+        damage: 30, mastery: 0, x: 280, y: 190, vx: 60, vy: 40, speed: 100,
+        splash: 0, rotatable: false, fanAngle: 0.9, life: 1, kind, targetId: 0,
+        atk: 30, alive: true,
+      };
+      drawProjectile(g, p, 0xc79bff, 0.5);
+      const cmds = pathCommands(g);
+      const arcs = cmds.filter((c) => c.action === 'arc');
+      expect(arcs.length).toBeGreaterThanOrEqual(2);
+      for (const arc of arcs) {
+        const [cx, cy, r, a0] = arc.data as number[];
+        const idx = cmds.indexOf(arc);
+        expect(cmds[idx - 1].action).toBe('moveTo');
+        const [mx, my] = cmds[idx - 1].data as number[];
+        expect(mx).toBeCloseTo(cx + Math.cos(a0) * r);
+        expect(my).toBeCloseTo(cy + Math.sin(a0) * r);
+      }
+    }
   });
 });

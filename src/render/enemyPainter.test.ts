@@ -172,4 +172,31 @@ describe('敌人体型分级', () => {
     expect(sig(make('hillichurl'))).not.toEqual(sig(make('hillichurl', { elite: true })));
     expect(sig(make('bossGeo', { bossTier: 'major' }))).not.toEqual(sig(make('bossGeo')));
   });
+
+  it('风抗削减弧线显式 moveTo 到弧起点，不从原点连出长线', () => {
+    const g = new Graphics();
+    const base = {
+      elapsed: 0.12, catalog: {} as Catalog, showEndHp: false, showHp: false,
+      staticLayer: new Container(), dynamicBoardLayer: new Container(),
+      focusLayer: new Container(), overlayLayer: new Container(), enemyLayer: new Container(),
+      releaseAll: () => {}, text: () => {}, elementTexture: () => undefined, sprite: () => {},
+    };
+    drawEnemy({ ...base, acquire: () => g }, enemy({ anemoResStacks: 1 }), new Map(), 1, false);
+    const cmds: Array<{ action: string; data: unknown[] }> = [];
+    for (const ins of g.context.instructions) {
+      if (ins.action !== 'stroke' && ins.action !== 'fill') continue;
+      const path = (ins.data as { path?: { instructions: Array<{ action: string; data: unknown[] }> } }).path;
+      if (path) cmds.push(...path.instructions);
+    }
+    const arcs = cmds.filter((c) => c.action === 'arc');
+    expect(arcs.length).toBeGreaterThanOrEqual(1);
+    for (const arc of arcs) {
+      const [cx, cy, r, a0] = arc.data as number[];
+      const idx = cmds.indexOf(arc);
+      expect(cmds[idx - 1].action).toBe('moveTo');
+      const [mx, my] = cmds[idx - 1].data as number[];
+      expect(mx).toBeCloseTo(cx + Math.cos(a0) * r);
+      expect(my).toBeCloseTo(cy + Math.sin(a0) * r);
+    }
+  });
 });

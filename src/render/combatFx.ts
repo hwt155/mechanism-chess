@@ -38,7 +38,7 @@ export function drawProjectile(g: Graphics, p: RuntimeProjectile, col: number, e
 
   switch (p.kind) {
     case 'arrow': {
-      // 震弩：粗弩箭 + 金属箭头 + 尾羽 + 破空线
+      // 震弩：粗弩箭 + 金属箭头 + 尾羽，不画额外破空线段
       g.moveTo(p.x - dx * 18, p.y - dy * 18)
         .lineTo(p.x + dx * 9, p.y + dy * 9)
         .stroke({ width: 3.2, color: 0x8c5a2b, alpha: 0.98 });
@@ -52,9 +52,6 @@ export function drawProjectile(g: Graphics, p: RuntimeProjectile, col: number, e
         .moveTo(p.x - dx * 13, p.y - dy * 13)
         .lineTo(p.x - dx * 18 - px * 5.5, p.y - dy * 18 - py * 5.5)
         .stroke({ width: 2.2, color: 0xd8dee9, alpha: 0.98 });
-      g.moveTo(p.x - dx * 26, p.y - dy * 26)
-        .lineTo(p.x - dx * 9, p.y - dy * 9)
-        .stroke({ width: 1.8, color: 0xffffff, alpha: 0.75 });
       break;
     }
     case 'ice': {
@@ -77,11 +74,17 @@ export function drawProjectile(g: Graphics, p: RuntimeProjectile, col: number, e
       break;
     }
     case 'fan': {
-      // 风住尘香：绿色弧形风刃 + 双旋流线
+      // 风住尘香：绿色弧形风刃 + 双旋流线（弧前显式 moveTo，杜绝原点连线）
       const ang = Math.atan2(dy, dx);
-      g.arc(p.x - dx * 4, p.y - dy * 4, 16, ang - 0.95, ang + 0.95)
+      const cx1 = p.x - dx * 4;
+      const cy1 = p.y - dy * 4;
+      g.moveTo(cx1 + Math.cos(ang - 0.95) * 16, cy1 + Math.sin(ang - 0.95) * 16)
+        .arc(cx1, cy1, 16, ang - 0.95, ang + 0.95)
         .stroke({ width: 5, color: 0x2ecb8c, alpha: 0.98 });
-      g.arc(p.x - dx * 11, p.y - dy * 11, 11, ang - 0.75, ang + 0.75)
+      const cx2 = p.x - dx * 11;
+      const cy2 = p.y - dy * 11;
+      g.moveTo(cx2 + Math.cos(ang - 0.75) * 11, cy2 + Math.sin(ang - 0.75) * 11)
+        .arc(cx2, cy2, 11, ang - 0.75, ang + 0.75)
         .stroke({ width: 3, color: 0xd8fff0, alpha: 0.95 });
       g.moveTo(nx - px * 5, ny - py * 5)
         .quadraticCurveTo(p.x - dx * 5 + px * 9, p.y - dy * 5 + py * 9, p.x + dx * 5, p.y + dy * 5)
@@ -98,12 +101,16 @@ export function drawProjectile(g: Graphics, p: RuntimeProjectile, col: number, e
       break;
     }
     case 'orb': {
-      // 滚雷机关：旋转能量团 + 雷弧与金色内核
+      // 滚雷机关：旋转能量团 + 雷弧与金色内核（弧前显式 moveTo，杜绝从原点连出的斜线）
       const a = elapsed * 9;
       g.circle(p.x, p.y, 12).fill({ color: 0x56307a, alpha: 0.65 })
         .stroke({ width: 3, color: 0xc79bff, alpha: 0.98 });
-      g.arc(p.x, p.y, 16, a, a + 2.1).stroke({ width: 3.5, color: 0xffd166, alpha: 1 });
-      g.arc(p.x, p.y, 16, a + Math.PI, a + Math.PI + 1.8).stroke({ width: 3.5, color: 0xb07bff, alpha: 0.98 });
+      g.moveTo(p.x + Math.cos(a) * 16, p.y + Math.sin(a) * 16)
+        .arc(p.x, p.y, 16, a, a + 2.1)
+        .stroke({ width: 3.5, color: 0xffd166, alpha: 1 });
+      g.moveTo(p.x + Math.cos(a + Math.PI) * 16, p.y + Math.sin(a + Math.PI) * 16)
+        .arc(p.x, p.y, 16, a + Math.PI, a + Math.PI + 1.8)
+        .stroke({ width: 3.5, color: 0xb07bff, alpha: 0.98 });
       g.circle(p.x, p.y, 5.5).fill(0xfff4c4);
       break;
     }
@@ -481,22 +488,22 @@ function drawCollect(g: Graphics, fx: RuntimeEffect, alpha: number, elapsed: num
   const p = 1 - alpha;
   const r = fx.radius;
 
-  // 俯视角正圆柔光 + 旋转花瓣光环与弧段
+  // 俯视角正圆柔光 + 旋转花瓣光环与弧段（粒子数量减半）
   g.circle(toX, toY, Math.max(18, r)).fill({ color: 0x8affb0, alpha: alpha * 0.12 });
-  for (let k = 0; k < 8; k++) {
-    const a = elapsed * 1.1 + k * Math.PI / 4 + fx.id;
+  for (let k = 0; k < 4; k++) {
+    const a = elapsed * 1.1 + k * Math.PI / 2 + fx.id;
     const cx = toX + Math.cos(a) * r * 0.62;
     const cy = toY + Math.sin(a) * r * 0.62;
     g.ellipse(cx, cy, 7, 3.5).fill({ color: 0x8affb0, alpha: alpha * 0.42 });
   }
-  for (let k = 0; k < 4; k++) {
-    const a = -elapsed * 1.4 + k * Math.PI / 2;
+  for (let k = 0; k < 2; k++) {
+    const a = -elapsed * 1.4 + k * Math.PI;
     g.moveTo(toX + Math.cos(a) * r * 0.72, toY + Math.sin(a) * r * 0.72)
       .arc(toX, toY, r * 0.72, a, a + 0.5)
       .stroke({ width: 3, color: 0xffe9a8, alpha: alpha * 0.9 });
   }
   // 金币回吸粒子
-  const count = fx.upgraded ? 8 : 6;
+  const count = fx.upgraded ? 4 : 3;
   for (let k = 0; k < count; k++) {
     const t = (p + k / count) % 1;
     const swirl = Math.sin(t * Math.PI) * (linked ? 10 : 5);
@@ -609,21 +616,15 @@ export function drawEffect(
       return;
     }
     case 'link': {
-      // 玄名强化连线：金色灵力流带 + 流动光点
+      // 玄名增益到达受强化机关：仅绘制汇聚光点，不画跨屏连线
       const x2 = fx.x2 ?? fx.x;
       const y2 = fx.y2 ?? fx.y;
-      const t = 1 - alpha;
-      const mx = (fx.x + x2) / 2 + Math.sin(elapsed * 5) * 8;
-      const my = (fx.y + y2) / 2 + Math.cos(elapsed * 5) * 8;
-      g.moveTo(fx.x, fx.y).quadraticCurveTo(mx, my, x2, y2)
-        .stroke({ width: 8, color: 0xc79bff, alpha: alpha * 0.45 });
-      g.moveTo(fx.x, fx.y).quadraticCurveTo(mx, my, x2, y2)
-        .stroke({ width: 3.4, color: 0xffd166, alpha });
+      const rot = elapsed * 2.4 + fx.id;
       for (let k = 0; k < 3; k++) {
-        const s = (t + k / 3) % 1;
-        const bx = (1 - s) * (1 - s) * fx.x + 2 * (1 - s) * s * mx + s * s * x2;
-        const by = (1 - s) * (1 - s) * fx.y + 2 * (1 - s) * s * my + s * s * y2;
-        g.circle(bx, by, 5).fill({ color: 0xfff4c4, alpha });
+        const a = rot + k * Math.PI * 2 / 3;
+        const d = 14 + (1 - alpha) * 10;
+        g.circle(x2 + Math.cos(a) * d, y2 + Math.sin(a) * d, 3.6)
+          .fill({ color: k % 2 ? 0xffe07a : 0xfff4c4, alpha });
       }
       return;
     }
@@ -663,23 +664,23 @@ export function drawTowerAura(
     g.circle(t.x, t.y, range)
       .fill({ color: 0x6fe6a8, alpha: 0.1 })
       .stroke({ width: 2, color: 0xb8ffbe, alpha: 0.72 });
-    for (let k = 0; k < 8; k++) {
-      const a = rot + k * Math.PI / 4;
+    for (let k = 0; k < 4; k++) {
+      const a = rot + k * Math.PI / 2;
       const px = t.x + Math.cos(a) * range * 0.82;
       const py = t.y + Math.sin(a) * range * 0.82;
       g.poly([px, py - 5, px + 5, py, px, py + 5, px - 5, py])
         .fill({ color: 0xffc436, alpha: 0.95 })
         .stroke({ width: 1, color: 0xfff8d6, alpha: 0.92 });
     }
-    for (let k = 0; k < 6; k++) {
-      const a = -rot * 1.4 + k * Math.PI / 3;
+    for (let k = 0; k < 3; k++) {
+      const a = -rot * 1.4 + k * Math.PI * 2 / 3;
       g.moveTo(t.x + Math.cos(a) * range * 0.65, t.y + Math.sin(a) * range * 0.65)
         .arc(t.x, t.y, range * 0.65, a, a + 0.42)
         .stroke({ width: 3.2, color: 0xffe9a8, alpha: 0.9 });
     }
-    for (let k = 0; k < 6; k++) {
-      const phase = (elapsed * 0.75 + k / 6) % 1;
-      const a = rot + k * Math.PI / 3;
+    for (let k = 0; k < 3; k++) {
+      const phase = (elapsed * 0.75 + k / 3) % 1;
+      const a = rot + k * Math.PI * 2 / 3;
       const d = range * (0.85 - phase * 0.7);
       g.circle(t.x + Math.cos(a) * d, t.y + Math.sin(a) * d, 4.2)
         .fill({ color: 0xffc436, alpha: 0.95 })
