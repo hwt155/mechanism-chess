@@ -58,7 +58,8 @@ describe('机关转向与专属战斗表现', () => {
     wind.g.effects.length = 0;
     for (let i = 0; i < 10; i++) wind.g.step(1 / 60);
     expect(wind.e.progress).toBeGreaterThan(before); // 背对敌人不产生击退，仅正常前进
-    expect(wind.g.effects.some((f) => f.kind === 'gust' && f.label === String(wind.t.rotation))).toBe(true);
+    expect(wind.g.effects.some((f) => f.kind === 'gust')).toBe(false); // 敌人未进入扇面，不开火
+    expect(wind.t.cooldown).toBe(0);
     wind.t.rotation = angle; // 转向敌人后应击退
     wind.t.cooldown = 0;
     const beforeFacing = wind.e.progress;
@@ -70,6 +71,25 @@ describe('机关转向与专属战斗表现', () => {
     repel.g.effects.length = 0;
     for (let i = 0; i < 10; i++) repel.g.step(1 / 60);
     expect(repel.g.effects.some((f) => f.kind === 'barrier' && f.label === String(repel.t.rotation))).toBe(true);
+  });
+
+  it('扇形机关仅在敌人进入扇面后开火，集火目标也不能绕过扇面判定', () => {
+    const { g, t, e } = setup('wind');
+    const outside = Math.atan2(e.y - t.y, e.x - t.x) + 0.9;
+    e.x = t.x + Math.cos(outside) * 80; // 圆形射程内，但位于朝向扇面外
+    e.y = t.y + Math.sin(outside) * 80;
+    t.rotation = outside;
+    g.focusEnemyId = e.id;
+    g.projectiles.length = 0;
+    g.effects.length = 0;
+    for (let i = 0; i < 10; i++) g.step(1 / 60);
+    expect(g.projectiles.some((p) => p.towerId === t.id)).toBe(false);
+    expect(g.effects.some((f) => f.kind === 'gust')).toBe(false);
+    expect(t.cooldown).toBe(0);
+
+    t.rotation = Math.atan2(e.y - t.y, e.x - t.x) - 0.2; // 偏转仍在 ±0.45 扇面内
+    for (let i = 0; i < 4; i++) g.step(1 / 60);
+    expect(g.projectiles.some((p) => p.towerId === t.id)).toBe(true);
   });
 
   it('各机关命中特效与元素一一对应，且无靶心圆环/索敌连线', () => {

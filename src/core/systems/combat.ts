@@ -15,6 +15,19 @@ export interface TerrainBlock { x: number; y: number; r: number }
 /** 修复灵签使绊缚/诡雷复用时的静默冷却（秒）。 */
 const REPAIR_SILENCE_SEC = 15;
 
+/** 风住尘香扇形攻击半角（与扇面预览、击退、fanAngle=0.9 一致）。 */
+const WIND_FAN_HALF_ANGLE = 0.45;
+
+/** 从射程内敌人中筛出位于机关朝向扇面内的目标。 */
+function inFanSector(
+  enemies: RuntimeEnemy[], x: number, y: number, angle: number, halfAngle: number,
+): RuntimeEnemy[] {
+  return enemies.filter((e) => {
+    const dir = Math.atan2(e.y - y, e.x - x) - angle;
+    return Math.abs(Math.atan2(Math.sin(dir), Math.cos(dir))) <= halfAngle;
+  });
+}
+
 /** 触发后进入静默并记录总冷却时长，供渲染显示倒计时。 */
 function enterSilence(t: RuntimeTower, seconds: number): void {
   t.cooldown = seconds;
@@ -223,7 +236,11 @@ export class CombatSystem {
       }
       const range = computeTowerRange(def, ctx.stats);
       const near = this.enemyHash.query(t.x, t.y, range, this.queryBuf);
-      const target = selectTarget(near, ctx.focusEnemyId);
+      // 扇形机关必须等敌人真正进入朝向扇面后才开火，且集火目标不能绕过扇面判定
+      const candidates = def.projectile === 'fan'
+        ? inFanSector(near, t.x, t.y, def.rotatable ? t.rotation : t.facing, WIND_FAN_HALF_ANGLE)
+        : near;
+      const target = selectTarget(candidates, ctx.focusEnemyId);
       if (!target) {
         // 歌扇萦风：不攻击时每 5s 蓄力 +225% 攻击力，至多 2 层（可叠上限）
         if (behaviors.has('windCharge')) {
@@ -307,7 +324,7 @@ export class CombatSystem {
         });
       }
       if (behaviors.has('extraTarget') || behaviors.has('frostBolt')) {
-        const second = selectSecondaryTarget(near, target.id);
+        const second = selectSecondaryTarget(candidates, target.id);
         if (second) {
           const bonus = behaviors.has('frostBolt') && second.frozenTimer > 0 ? 2.25 : 0.8;
           this.applyHit(second, dmg * bonus, def.element, agg.masteryLevel, 0, ctx, {
@@ -329,7 +346,7 @@ export class CombatSystem {
     t: RuntimeTower, def: TowerEntry, agg: TowerAggregate, ctx: CombatContext,
   ): void {
     const angle = def.rotatable ? t.rotation : t.facing;
-    const halfAngle = 0.45; // 与 fan 弹道 fanAngle=0.9 对应的半角
+    const halfAngle = WIND_FAN_HALF_ANGLE;
     const range = computeTowerRange(def, ctx.stats);
     const stacks = agg.behaviorStacks?.windBlade ?? 0;
     const knockback = Math.min(

@@ -142,6 +142,7 @@ describe('灵签战斗行为落地（R1 补齐）', () => {
     expect(charge.t.idleChargeStacks).toBeGreaterThanOrEqual(1);
     charge.e.x = charge.t.x + 10;
     charge.e.y = charge.t.y;
+    charge.t.rotation = 0; // 与敌人同向，进入扇形攻击区域
     charge.t.cooldown = 0;
     charge.g.step(1 / 60);
     expect(charge.t.idleChargeStacks).toBe(0);
