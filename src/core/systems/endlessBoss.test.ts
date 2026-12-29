@@ -90,6 +90,7 @@ describe('5/10 波双档首领算法', () => {
       const elite = endlessEliteCount(w, count, cfg.elite);
       const elites = spawns.filter((s) => !s.bossTier && cfg.elite.tier1.concat(cfg.elite.tier2).includes(s.enemyId));
       expect(elites.length).toBe(elite);
+      expect(spawns.filter((s) => s.elite).length).toBe(elite);
       expect(spawns.length).toBe(count + (endlessBossTier(w, cfg.boss) ? 1 : 0));
       const bosses = spawns.filter((s) => s.bossTier);
       expect(bosses.length).toBe(endlessBossTier(w, cfg.boss) ? 1 : 0);

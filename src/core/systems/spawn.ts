@@ -10,6 +10,8 @@ export interface SpawnRequest {
   talents: string[];
   /** 首领档位；普通敌人省略。 */
   bossTier?: 'mini' | 'major';
+  /** 精英槽位标记；普通敌人省略。 */
+  elite?: boolean;
   /** 覆盖默认护盾比例（maxHp × 0.5）。 */
   shieldRatio?: number;
   /** 漏怪时额外扣除的完整值。 */
@@ -69,6 +71,7 @@ export function buildRuntimeEnemy(spawn: SpawnRequest, ctx: SpawnContext): Runti
     id: ctx.nextId(), defId: def.id, name: def.name, hp: maxHp, maxHp,
     speed: def.speed * mod.speedMul, radius: def.radius, shield, points: def.points,
     signExp: def.signExp ?? 10, boss: !!def.boss, bossTier: spawn.bossTier ?? null,
+    elite: !!spawn.elite,
     visualOf: def.visualOf, pathIndex, segT: 0, progress: 0,
     x: c * cell + cell / 2, y: r * cell + cell / 2,
     auras: new Map(), frozenTimer: 0, bindTimer: 0, slowFactor: 1, slowTimer: 0,

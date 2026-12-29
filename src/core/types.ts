@@ -41,6 +41,8 @@ export interface RuntimeEnemy {
   boss: boolean;
   /** 首领档位：mini 小首领 / major 大首领 / null 普通敌人。 */
   bossTier: 'mini' | 'major' | null;
+  /** 无限模式精英槽位标记；仅用于视觉体型与标识，不影响核心数值。 */
+  elite: boolean;
   /** 小首领复用的基础敌人原型 id（渲染用）。 */
   visualOf?: string;
   pathIndex: number;
@@ -160,6 +162,8 @@ export interface PendingSpawn {
   talents: string[];
   /** 首领档位；普通敌人省略。 */
   bossTier?: 'mini' | 'major';
+  /** 精英槽位标记；普通敌人省略。 */
+  elite?: boolean;
   /** 覆盖默认护盾比例（maxHp × 0.5）。 */
   shieldRatio?: number;
   /** 漏怪时额外扣除的完整值。 */

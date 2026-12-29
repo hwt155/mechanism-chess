@@ -24,7 +24,7 @@ function enemy(aura?: string, shield?: string): RuntimeEnemy {
   return {
     id: 1, defId: 'hillichurl', name: '丘丘人', hp: 10000, maxHp: 10000,
     speed: 40, radius: 11, shield: shield ? { element: shield, hp: 5000, maxHp: 5000 } : null,
-    points: 25, signExp: 10, boss: false, bossTier: null, pathIndex: 0, segT: 0, progress: 0, x: 100, y: 100,
+    points: 25, signExp: 10, boss: false, bossTier: null, elite: false, pathIndex: 0, segT: 0, progress: 0, x: 100, y: 100,
     auras: new Map(aura ? [[aura, 8]] : []), frozenTimer: 0, bindTimer: 0, slowFactor: 1, slowTimer: 0,
     allResDown: 0, allResTimer: 0, anemoResStacks: 0, anemoResTimer: 0, fieldDots: [],
     physResistDown: 0, physResistTimer: 0, dotTimer: 0, dotInterval: 0.5, dotDps: 0,

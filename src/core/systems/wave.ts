@@ -182,6 +182,7 @@ export class WaveSystem {
         enemyId: defId,
         pathIndex: Math.floor(rng() * this.pathCount(stage)),
         hpMul,
+        elite: isElite,
         talents: !isElite && rng() < 0.35 ? [waveTalents[Math.floor(rng() * waveTalents.length)]] : [],
       });
     }

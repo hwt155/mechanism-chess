@@ -12,7 +12,7 @@ function store(): SaveStore {
 function fakeEnemy(id: number, hp: number, progress: number, x = 0, y = 0): RuntimeEnemy {
   return {
     id, defId: 'hillichurl', name: '丘丘人', hp, maxHp: 10000,
-    speed: 40, radius: 11, shield: null, points: 25, signExp: 10, boss: false, bossTier: null,
+    speed: 40, radius: 11, shield: null, points: 25, signExp: 10, boss: false, bossTier: null, elite: false,
     pathIndex: 0, segT: 0, progress, x, y,
     auras: new Map(), frozenTimer: 0, bindTimer: 0, slowFactor: 1, slowTimer: 0,
     allResDown: 0, allResTimer: 0, anemoResStacks: 0, anemoResTimer: 0, fieldDots: [],

@@ -417,7 +417,7 @@ export class PixiRenderer implements RenderContext {
       drawSkillField(g, this.hover.skill, this.hover.x, this.hover.y, radius, 0.72, this.elapsed);
       for (const e of snap.enemies) {
         if (Math.hypot(e.x - this.hover.x, e.y - this.hover.y) <= radius) {
-          g.circle(e.x, e.y, e.radius + 5).stroke({ width: 2, color: 0xffe9a8, alpha: 0.95 });
+          g.circle(e.x, e.y, enemyVisualRadius(e) + 5).stroke({ width: 2, color: 0xffe9a8, alpha: 0.95 });
         }
       }
       this.overlayLayer.addChild(g);
