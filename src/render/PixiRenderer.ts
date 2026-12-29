@@ -472,16 +472,17 @@ export class PixiRenderer implements RenderContext {
     const alpha = Math.max(0, fx.ttl / fx.maxTtl);
     const col = fx.element === 'shield' ? 0xffd166
       : (REACTION_COLOR[fx.element] ?? ELEMENT_COLOR[fx.element] ?? 0xffffff);
-    const g = this.acquire();
 
     if (fx.kind === 'skill') {
       // 生效边界严格等于 fx.radius（与实际命中半径、选中预览共用同一数值），并按元素绘制专属法阵
+      const g = this.acquire();
       drawSkillField(g, fx.element, fx.x, fx.y, fx.radius, alpha, this.elapsed);
       this.fxLayer.addChild(g);
       return;
     }
 
     if (fx.kind === 'reaction') {
+      const g = this.acquire();
       const r = fx.radius;
       g.circle(fx.x, fx.y, r).stroke({ width: 1.5, color: col, alpha: alpha * 0.55 });
       drawReactionShape(g, fx, col, alpha, r * (0.85 + (1 - alpha) * 0.45), this.elapsed);
@@ -514,6 +515,8 @@ export class PixiRenderer implements RenderContext {
       return;
     }
 
+    // 纯文字特效不申请 Graphics：未入层的 Graphics 不会随 releaseAll 回收，逐帧泄漏上下文与显存
+    const g = this.acquire();
     drawCombatEffect(g, fx, col, alpha, this.elapsed);
     this.fxLayer.addChild(g);
   }
