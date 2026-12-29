@@ -368,7 +368,6 @@ try {
   assert((await page.textContent('#settings-pane-info .settings-pane-title')) === '对局信息', '设置内可查看对局信息');
   await page.click('#modal-close');
   assert((await page.textContent('#modal h2')) === '暂停', '关闭设置弹窗返回暂停菜单');
-  await page.click('#btn-pause');
   await page.click('#pause-restart');
   assert((await page.textContent('#modal h2')) === '重新开始', '点击重新开始弹出确认弹窗');
   const confirmRight = await page.evaluate(() => {
@@ -628,9 +627,9 @@ try {
   await page.click('#modal-close');
 
   console.log('7. 从暂停打开图鉴：木牌品级配色与透明图标、返回选关与无限模式');
-  await page.click('#btn-pause');
   await page.click('#pause-codex');
-  assert((await page.textContent('#modal h2')).includes('102'), '图鉴展示 102 枚灵妙签');
+  assert((await page.textContent('#modal .modal-head .sub'))?.includes('102'), '图鉴展示 102 枚灵妙签');
+  await page.click('[data-codex-tab="sign"]');
   assert((await page.locator('#modal .codex-item[data-quality]').count()) === 102, '图鉴逐枚使用木牌卡片与品级属性');
   assert((await page.locator('#modal .codex-item .sign-emblem').count()) === 102, '图鉴 102 签复用放大的机关/元素透明主图');
   assert((await page.locator('#modal .codex-item .sign-sub-icon').count()) === 102, '图鉴 102 签复用签类透明副徽记');
@@ -818,7 +817,10 @@ try {
       else if (kind === 'sign') { game.enterSignPhase(); ui.modals.openSignModal(); }
       else if (kind === 'codex') ui.modals.openCodex(false);
       const box = document.querySelector('#modal .modal-box').getBoundingClientRect();
-      return [...document.querySelectorAll('#modal button')].filter((el) => {
+      const buttons = kind === 'codex'
+        ? document.querySelectorAll('#modal .modal-head button, #modal .settings-tabs button')
+        : document.querySelectorAll('#modal button');
+      return [...buttons].filter((el) => {
         const r = el.getBoundingClientRect();
         const hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
         return r.top < box.top - 1 || r.bottom > box.bottom + 1
