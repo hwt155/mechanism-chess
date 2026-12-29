@@ -22,6 +22,10 @@ import {
   REACTION_COLOR, REACTION_ELEMENT_ICON, TOWER_ICON,
 } from './palette';
 
+/** 高/低画质同帧允许绘制的战斗浮字上限，避免数百个独立文字纹理拖慢渲染提交。 */
+const MAX_FX_TEXT_HIGH = 90;
+const MAX_FX_TEXT_LOW = 35;
+
 /** 敌人矢量身体纹理缓存上限（原型 × 步态 × 朝向 × 体型/护盾色），LRU 淘汰。 */
 const MAX_BODY_TEXTURES = 512;
 
@@ -39,6 +43,8 @@ export class PixiRenderer implements RenderContext {
   readonly overlayLayer = new Container();
   private backend = 'unknown';
   private lastRenderMs = 0;
+  private lastRebuildMs = 0;
+  private quality: 'high' | 'low' = 'high';
   private towerViews = new Map<number, Graphics>();
   private enemyViews = new Map<number, Graphics>();
   private pool: Graphics[] = [];
@@ -47,6 +53,8 @@ export class PixiRenderer implements RenderContext {
   private textStyles = new Map<string, TextStyle>();
   private enemyBodyCache = new Map<string, Texture>();
   private bodyScratch = new Graphics();
+  private effectTextCount = 0;
+  private frameIndex = 0;
   private towerTextures = new Map<string, Texture>();
   private elementTextures = new Map<string, Texture>();
   private enemyPreviewCache = new Map<string, string>();
@@ -80,7 +88,7 @@ export class PixiRenderer implements RenderContext {
       background: 0x9fd969,
       antialias: true,
       autoStart: false,
-      resolution: Math.min(window.devicePixelRatio || 1, 2),
+      resolution: Math.min(window.devicePixelRatio || 1, 1.5),
       autoDensity: true,
     });
     await Promise.all([
@@ -124,6 +132,32 @@ export class PixiRenderer implements RenderContext {
 
   getBackend(): string { return this.backend; }
   getLastRenderMs(): number { return this.lastRenderMs; }
+  /** 当前自适应画质档位（连续低帧率自动降档，恢复后回升）。 */
+  getQuality(): 'high' | 'low' { return this.quality; }
+  /** 细分性能埋点：重建与 GPU 提交耗时、同帧浮字数、活跃文字纹理数。 */
+  getPerfDetail(): {
+    quality: 'high' | 'low'; rebuildMs: number; submitMs: number;
+    fxTexts: number; activeTextures: number;
+  } {
+    const textSystem = this.app.renderer.canvasText as unknown as {
+      _activeTextures?: Record<string, unknown>;
+    };
+    const activeTextures = Object.values(textSystem._activeTextures ?? {}).filter(Boolean).length;
+    return {
+      quality: this.quality,
+      rebuildMs: Number(this.lastRebuildMs.toFixed(2)),
+      submitMs: Number(this.lastRenderMs.toFixed(2)),
+      fxTexts: this.effectTextCount,
+      activeTextures,
+    };
+  }
+  /** 切换画质档位：低档降低 DPR、浮字上限并隔帧跳过非关键特效，不改核心战斗结算。 */
+  setQuality(v: 'high' | 'low'): void {
+    if (this.quality === v) return;
+    this.quality = v;
+    this.app.renderer.resolution = v === 'low' ? 1 : Math.min(window.devicePixelRatio || 1, 1.5);
+    this.fit();
+  }
   resize(): void { this.fit(); }
   setShowHp(v: boolean): void { this.showHp = v; }
   setShowEndHp(v: boolean): void { this.showEndHp = v; }
@@ -301,7 +335,10 @@ export class PixiRenderer implements RenderContext {
 
   /** 渲染一帧：静态棋盘 + 出入口 + 实体 + 特效 + 覆盖层。 */
   render(snap: GameSnapshot, stats?: AggregateStats, dt = 1 / 60): void {
+    const frameStart = performance.now();
     this.elapsed += dt;
+    this.frameIndex++;
+    this.effectTextCount = 0;
     if (stats) this.cachedStats = stats;
     this.boardPainter.syncStage(snap.stage, snap.endless);
     this.boardPainter.drawPortals(snap);
@@ -327,12 +364,18 @@ export class PixiRenderer implements RenderContext {
       if (focus) drawFocusLock(this, focus);
     }
     for (const p of snap.projectiles) this.drawProjectile(p);
-    for (const fx of snap.effects) this.drawEffect(fx);
+    for (const fx of snap.effects) {
+      // 低画质档按帧奇偶跳过非关键特效，保留浮字、反应与技能表现，战斗数值不受影响
+      const critical = fx.kind === 'text' || fx.kind === 'reaction' || fx.kind === 'skill';
+      if (this.quality === 'low' && !critical && this.frameIndex % 2 === 1) continue;
+      this.drawEffect(fx);
+    }
     this.drawOverlay(snap);
 
     const t0 = performance.now();
     this.app.renderer.render(this.app.stage);
     this.lastRenderMs = performance.now() - t0;
+    this.lastRebuildMs = Math.max(0, performance.now() - frameStart - this.lastRenderMs);
   }
 
   private drawTower(t: RuntimeTower, snap: GameSnapshot): void {
@@ -456,6 +499,9 @@ export class PixiRenderer implements RenderContext {
     }
 
     if (fx.kind === 'text') {
+      const limit = this.quality === 'low' ? MAX_FX_TEXT_LOW : MAX_FX_TEXT_HIGH;
+      if (this.effectTextCount >= limit) return;
+      this.effectTextCount++;
       const isPoints = fx.element === 'points';
       this.text(fx.label ?? '', fx.x, fx.y - (1 - alpha) * 20, {
         size: isPoints ? 14 : 12,

@@ -85,10 +85,12 @@ export class DebugPanelController {
       <div class="debug-perf">
         <div class="debug-perf-title">性能埋点</div>
         <div id="perf-panel">
-          <div class="row"><span>后端</span><span class="ok">--</span></div>
+          <div class="row"><span>后端 / 画质</span><span class="ok">--</span></div>
           <div class="row"><span>FPS</span><span class="ok">--</span></div>
           <div class="row"><span>逻辑 / 渲染</span><span>-- / -- ms</span></div>
+          <div class="row"><span>重建 / 提交</span><span>-- / -- ms</span></div>
           <div class="row"><span>敌 / 弹 / 塔</span><span>-- / -- / --</span></div>
+          <div class="row"><span>浮字 / 纹理</span><span>-- / --</span></div>
           <div class="row"><span>JS 堆</span><span>-- MB</span></div>
         </div>
       </div>`;

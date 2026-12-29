@@ -43,18 +43,29 @@ async function bootstrap(): Promise<void> {
   ui.setStats(game.compiler.stats);
   loop.start();
 
-  // 性能埋点集中展示在可拖动调试面板中
+  // 性能埋点集中展示在可拖动调试面板中；连续低帧率自动降档，回升后滞回恢复
+  let lowFpsStreak = 0;
+  let highFpsStreak = 0;
   window.setInterval(() => {
+    const s = loop.getStats();
+    // 自适应降级与调试面板无关，面板未打开时同样生效
+    if (s.fps > 0 && s.fps < 30) { lowFpsStreak++; highFpsStreak = 0; }
+    else if (s.fps >= 50) { highFpsStreak++; lowFpsStreak = 0; }
+    else { lowFpsStreak = 0; highFpsStreak = 0; }
+    if (lowFpsStreak >= 3) renderer.setQuality('low');
+    else if (highFpsStreak >= 6) renderer.setQuality('high');
     const perfEl = document.getElementById('perf-panel');
     if (!perfEl) return;
-    const s = loop.getStats();
+    const detail = renderer.getPerfDetail();
     const memory = (performance as Performance & { memory?: { usedJSHeapSize: number } }).memory;
     const heapMb = memory ? (memory.usedJSHeapSize / 1048576).toFixed(1) : 'n/a';
     perfEl.innerHTML = [
-      `<div class="row"><span>后端</span><span class="ok">${renderer.getBackend()}</span></div>`,
+      `<div class="row"><span>后端 / 画质</span><span class="ok">${renderer.getBackend()} / ${detail.quality === 'low' ? '低' : '高'}</span></div>`,
       `<div class="row"><span>FPS</span><span class="ok">${s.fps}</span></div>`,
-      `<div class="row"><span>逻辑 / 渲染</span><span>${s.logicMs.toFixed(2)} / ${renderer.getLastRenderMs().toFixed(2)} ms</span></div>`,
+      `<div class="row"><span>逻辑 / 渲染</span><span>${s.logicMs.toFixed(2)} / ${(detail.rebuildMs + detail.submitMs).toFixed(2)} ms</span></div>`,
+      `<div class="row"><span>重建 / 提交</span><span>${detail.rebuildMs.toFixed(2)} / ${detail.submitMs.toFixed(2)} ms</span></div>`,
       `<div class="row"><span>敌 / 弹 / 塔</span><span>${game.enemies.length} / ${game.projectiles.length} / ${game.towers.length}</span></div>`,
+      `<div class="row"><span>浮字 / 纹理</span><span>${detail.fxTexts} / ${detail.activeTextures}</span></div>`,
       `<div class="row"><span>JS 堆</span><span>${heapMb} MB</span></div>`,
     ].join('');
   }, 500);
