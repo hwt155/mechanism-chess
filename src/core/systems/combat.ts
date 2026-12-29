@@ -20,10 +20,13 @@ const REPAIR_SILENCE_SEC = 15;
 const WIND_FAN_HALF_ANGLE = 0.45;
 
 /** 同时存在的地面/附着区域场软上限，防止叠签与多机关导致帧成本无界增长。 */
-const MAX_ZONES = 32;
+const MAX_ZONES = 20;
 
 /** 同时存在的战斗特效软上限；超出时优先淘汰最旧的伤害浮字。 */
-const MAX_EFFECTS = 480;
+const MAX_EFFECTS = 180;
+
+/** 同敌短时跳伤合并窗口（秒）：仅合并显示数字，不合并伤害结算。 */
+const DAMAGE_TEXT_WINDOW = 0.22;
 
 /** 创建或刷新持续区域场的参数。 */
 interface ZoneSpec {
@@ -158,12 +161,62 @@ export class CombatSystem {
     };
   }
 
+  /** 特效淘汰环形游标：避免每次超限都从数组头部全量扫描。 */
+  private effectCursor = 0;
+
   private effect(ctx: CombatContext, e: Omit<RuntimeEffect, 'id'>): void {
     if (ctx.effects.length >= MAX_EFFECTS) {
-      const idx = ctx.effects.findIndex((x) => x.kind === 'text');
-      ctx.effects.splice(idx < 0 ? 0 : idx, 1);
+      const len = ctx.effects.length;
+      let idx = -1;
+      for (let n = 0; n < len; n++) {
+        const i = (this.effectCursor + n) % len;
+        if (ctx.effects[i].kind === 'text') { idx = i; break; }
+      }
+      if (idx < 0) idx = this.effectCursor % len;
+      ctx.effects.splice(idx, 1);
+      this.effectCursor = idx;
     }
     ctx.effects.push({ id: ctx.nextId(), ...e });
+  }
+
+  /** 同敌短时跳伤累加：窗口内只弹出一个合并数字，伤害结算仍逐跳进行。 */
+  private queueDamageText(
+    e: RuntimeEnemy, dealt: number, element: string, ctx: CombatContext,
+  ): void {
+    if (dealt <= 0) return;
+    // 累加原始小数伤害，弹出时统一取整，避免逐跳取整造成合并数字与总扣血差 1
+    e.floatAccum = (e.floatAccum ?? 0) + dealt;
+    e.floatElement = element;
+    if (!e.alive) {
+      this.pushDamageText(e, ctx);
+      return;
+    }
+    if ((e.floatTimer ?? 0) <= 0) e.floatTimer = DAMAGE_TEXT_WINDOW;
+  }
+
+  /** 弹出单个敌人窗口内累计的伤害浮字并清零状态。 */
+  private pushDamageText(e: RuntimeEnemy, ctx: CombatContext): void {
+    const amount = Math.round(e.floatAccum ?? 0);
+    if (amount > 0) {
+      this.effect(ctx, {
+        kind: 'text', x: e.x, y: e.y - 18, radius: 0,
+        ttl: 0.6, maxTtl: 0.6, element: e.floatElement || 'physical', label: `-${amount}`,
+      });
+    }
+    e.floatAccum = 0;
+    e.floatTimer = 0;
+    e.floatElement = '';
+  }
+
+  /** 60Hz 推进跳伤浮字窗口，到期输出合并数字。 */
+  private flushDamageText(dt: number, ctx: CombatContext): void {
+    for (const e of ctx.enemies) {
+      if (!e.alive) continue;
+      if ((e.shieldFloatTimer ?? 0) > 0) e.shieldFloatTimer = (e.shieldFloatTimer ?? 0) - dt;
+      if ((e.floatTimer ?? 0) <= 0) continue;
+      e.floatTimer = (e.floatTimer ?? 0) - dt;
+      if ((e.floatTimer ?? 0) <= 1e-9) this.pushDamageText(e, ctx);
+    }
   }
 
   step(dt: number, ctx: CombatContext): void {
@@ -177,6 +230,7 @@ export class CombatSystem {
       }
     }
     updateEnemies(dt, ctx);
+    this.flushDamageText(dt, ctx);
     this.enemyHash.rebuild(ctx.enemies);
     this.updateZones(dt, ctx);
     this.updateAuraTowers(dt, ctx);
@@ -626,7 +680,7 @@ export class CombatSystem {
       old.upgraded = old.upgraded || spec.upgraded;
       return;
     }
-    if (ctx.zones.length >= MAX_ZONES) {
+    while (ctx.zones.length >= MAX_ZONES) {
       const idx = ctx.zones.findIndex((z) => z.kind === spec.kind);
       ctx.zones.splice(idx < 0 ? 0 : idx, 1);
     }
@@ -664,22 +718,22 @@ export class CombatSystem {
           const outcome = this.reaction.resolve(e, z.element, ctx.stats, z.tickDamage);
           if (outcome.event) {
             ctx.emit(outcome.event);
-            this.effect(ctx, {
-              kind: 'reaction', x: e.x, y: e.y, radius: 30,
-              ttl: 0.85, maxTtl: 0.85, element: outcome.reactionId ?? z.element, label: outcome.name,
-            });
+            if (fxCount < 2) {
+              this.effect(ctx, {
+                kind: 'reaction', x: e.x, y: e.y, radius: 30,
+                ttl: 0.85, maxTtl: 0.85, element: outcome.reactionId ?? z.element, label: outcome.name,
+              });
+              fxCount++;
+            }
           }
           const before = e.hp;
           this.damage(e, z.tickDamage * outcome.multiplier, z.element, ctx, true, outcome.bonusDamage);
           if (!e.alive) killed = true;
           const dealt = Math.max(0, before - e.hp);
           if (dealt > 0) {
-            this.effect(ctx, {
-              kind: 'text', x: e.x, y: e.y - 18, radius: 0,
-              ttl: 0.6, maxTtl: 0.6, element: z.element, label: `-${Math.round(dealt)}`,
-            });
-            // 每跳额外元素命中特效限流，避免多区域场同跳叠加造成特效爆炸
-            if (fxCount < 4) {
+            this.queueDamageText(e, dealt, z.element, ctx);
+            // 每跳额外元素命中特效限流（含反应文字），避免多区域场同跳叠加造成特效爆炸
+            if (fxCount < 2) {
               this.effect(ctx, {
                 kind: elementFxKind(z.element), x: e.x, y: e.y, radius: 10,
                 ttl: 0.22, maxTtl: 0.22, element: z.element,
@@ -806,12 +860,9 @@ export class CombatSystem {
       const before = e.hp;
       this.damage(e, raw * mult * masteryMul, element, ctx, true, reaction.bonusDamage);
       const dealt = Math.max(0, before - e.hp);
-      // 区域 AOE 对每个受击敌人都弹出伤害数字与受击反馈，避免「看起来像单体」
+      // 区域 AOE 对每个受击敌人都累计伤害浮字与受击反馈，避免「看起来像单体」
       if (dealt > 0) {
-        this.effect(ctx, {
-          kind: 'text', x: e.x, y: e.y - 18, radius: 0,
-          ttl: 0.65, maxTtl: 0.65, element, label: `-${Math.round(dealt)}`,
-        });
+        this.queueDamageText(e, dealt, element, ctx);
         if (e !== target) {
           this.effect(ctx, {
             kind: elementFxKind(element), x: e.x, y: e.y, radius: 12,
@@ -918,10 +969,14 @@ export class CombatSystem {
         e.shield = null;
         ctx.emit({ type: 'hit', element, x: e.x, y: e.y, reason: 'shieldBreak' });
       } else {
-        this.effect(ctx, {
-          kind: 'text', x: e.x, y: e.y - 14, radius: 0,
-          ttl: 0.5, maxTtl: 0.5, element: 'shield', label: '盾',
-        });
+        // 护盾吸收高频命中时按 0.5s 节流「盾」字，护盾扣减不受影响
+        if ((e.shieldFloatTimer ?? 0) <= 0) {
+          this.effect(ctx, {
+            kind: 'text', x: e.x, y: e.y - 14, radius: 0,
+            ttl: 0.5, maxTtl: 0.5, element: 'shield', label: '盾',
+          });
+          e.shieldFloatTimer = 0.5;
+        }
         return;
       }
     }

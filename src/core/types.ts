@@ -127,6 +127,14 @@ export interface RuntimeEnemy {
   markBonus: number;
   /** 集中机关多来源标记：不同机关分别计时与叠加，同机关刷新不重复累加。 */
   markSources?: Array<{ towerId: number; timer: number; bonus: number }>;
+  /** 短时伤害浮字合并窗口（秒）：同敌窗口内多次跳伤合并为一个数字，伤害仍逐跳结算。 */
+  floatTimer?: number;
+  /** 浮字窗口内累计的实际伤害。 */
+  floatAccum?: number;
+  /** 浮字窗口内最近一次伤害的元素色。 */
+  floatElement?: string;
+  /** 护盾「盾」字节流计时（秒），避免高频小伤害逐次刷字。 */
+  shieldFloatTimer?: number;
   defDownTimer: number;
   defDown: number;
   coreDamageAdd: number;
