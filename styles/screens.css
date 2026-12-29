@@ -11,7 +11,7 @@
 }
 .title-content {
   position: relative; z-index: 2; text-align: center; color: var(--wood-dark);
-  padding: 36px 62px; min-width: 540px;
+  padding: 36px 62px; width: min(760px, 94vw); min-width: 540px;
   background: linear-gradient(180deg, #fffdf5, #ffefd0);
   border: 5px solid var(--wood-deep); border-radius: 30px;
   box-shadow: 0 8px 0 var(--wood-2), 0 22px 55px rgba(20,30,45,0.45), inset 0 0 0 3px #fff;
@@ -20,7 +20,9 @@
   margin: 0; font-size: 46px; font-weight: 900; letter-spacing: 6px; color: var(--wood-dark);
   text-shadow: 0 3px 0 #fff, 0 6px 0 #e8bf82;
 }
-.title-actions { display: flex; justify-content: center; gap: 14px; flex-wrap: wrap; }
+/* 标题页三个入口按钮等宽排布 */
+.title-actions { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; width: min(620px, 100%); }
+.title-actions .btn { min-width: 0; width: 100%; padding-left: 10px; padding-right: 10px; }
 /* 统计数据固定行高并预留高度，文字填入不会撑高整个标题容器 */
 .title-progress {
   height: 22px; line-height: 22px; margin: 14px 0 26px;

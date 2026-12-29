@@ -55,14 +55,14 @@ function artHtml(sign: SignEntry, mainIcon: string, compact = false): string {
  */
 export function signCardHtml(sign: SignEntry, catalog: Catalog, opts: SignCardOptions): string {
   const target = resolveSignTarget(sign, catalog);
-  const mainIcon = resolveMainIcon(sign, target);
+  const mainIcon = signMainIcon(sign, target);
   const displayName = displaySignName(sign, catalog);
   const qualityLabel = QUALITY_LABEL[sign.quality] ?? '平运';
   const attrs = `class="sign-card ${opts.mode === 'choice' ? 'choice-card' : opts.mode === 'codex' ? 'codex-item' : 'picked-sign'}"
     data-quality="${sign.quality}" data-type="${sign.type}"`;
 
   if (opts.mode === 'picked') {
-    return `<div ${attrs} title="${displayName}：${sign.effect}">
+    return `<div ${attrs} data-tip="${displayName}：${sign.effect}">
       ${artHtml(sign, mainIcon, true)}
       <div class="picked-info"><b>${displayName}</b><span class="picked-quality">${qualityLabel}</span></div>
     </div>`;
@@ -85,9 +85,11 @@ export function signCardHtml(sign: SignEntry, catalog: Catalog, opts: SignCardOp
     <div class="sc-band">${qualityLabel}</div>
     ${artHtml(sign, mainIcon)}
     <div class="c-name">${displayName}</div>
-    <div class="c-effect">${sign.effect}</div>
-    <div class="c-target-detail">作用：${target.detail}</div>
-    <div class="c-cost">${costText}</div>
-    ${opts.gui ? `<div class="c-gui">附带 ${displaySignName(opts.gui, catalog)}：${opts.gui.effect}（费用已减半）</div>` : ''}
+    <div class="c-detail">
+      <div class="c-effect">${sign.effect}</div>
+      <div class="c-target-detail">作用：${target.detail}</div>
+      <div class="c-cost">${costText}</div>
+      ${opts.gui ? `<div class="c-gui">附带 ${displaySignName(opts.gui, catalog)}：${opts.gui.effect}（费用已减半）</div>` : ''}
+    </div>
   </div>`;
 }

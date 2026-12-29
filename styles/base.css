@@ -90,3 +90,17 @@ select {
   padding: 5px 9px; border-radius: 10px; background: var(--cream); color: var(--text);
   border: 2px solid var(--wood-deep); font-size: 12px; font-family: inherit;
 }
+
+/* ── 悬浮信息提示框（替代浏览器默认 title） ── */
+.ui-tooltip {
+  position: fixed; left: 0; top: 0; z-index: 100;
+  max-width: 280px; padding: 8px 12px;
+  background: linear-gradient(180deg, #fffdf6, #fff2d9);
+  border: 2px solid var(--wood-deep); border-radius: 10px;
+  box-shadow: 0 3px 0 var(--wood-2), 0 8px 20px rgba(40, 30, 12, 0.28);
+  color: var(--wood-dark); font-size: 12px; font-weight: 700; line-height: 1.55;
+  white-space: pre-line; pointer-events: none;
+  opacity: 0; transform: translateY(-4px);
+  transition: opacity .14s ease, transform .14s ease;
+}
+.ui-tooltip.visible { opacity: 1; transform: translateY(0); }

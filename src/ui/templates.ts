@@ -90,7 +90,7 @@ export function buildPopoverHtml(game: GameCore): string {
     <div class="build-grid">${game.catalog.towers.towers.map((t) => {
       const locked = t.unlockLv > game.level && !game.debugUnlocked;
       const poor = t.cost > game.points;
-      return `<button class="build-card ${locked || poor ? 'disabled' : ''}" data-build="${t.id}" title="${t.name} · ${t.cost}点 · Lv.${t.unlockLv}\n${t.desc}">
+      return `<button class="build-card ${locked || poor ? 'disabled' : ''}" data-build="${t.id}" data-tip="${t.name} · ${t.cost}点 · Lv.${t.unlockLv}\n${t.desc}">
         <img class="build-icon" src="${towerIcon(t.id)}" alt="${t.name}" />
         <span class="b-name">${t.name.replace(/^.+?·/, '')}</span>
         <span class="b-cost">${t.cost}</span>
@@ -108,7 +108,13 @@ export function signModalHtml(game: GameCore): string {
   const refreshPrice = game.freeRerolls > 0 ? '免费' : `${game.rerollCost} 奇术点`;
   const cantAfford = game.freeRerolls === 0 && game.points < game.rerollCost;
   return `<div class="modal-box">
-    <div class="modal-head"><h2>抽取灵妙签</h2>${CLOSE_ICON}</div>
+    <div class="modal-head">
+      <h2>抽取灵妙签</h2>
+      <div class="modal-head-right">
+        <span class="modal-points" data-tip="当前奇术点"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10" fill="#ffc93c" stroke="#a45e12" stroke-width="2"/><circle cx="12" cy="12" r="6.5" fill="none" stroke="#fff1b8" stroke-width="1.6"/><path d="M12 7v10M9.5 9.5h5M9.5 14.5h5" stroke="#a45e12" stroke-width="1.6" stroke-linecap="round"/></svg>奇术点 <b>${game.points}</b></span>
+        ${CLOSE_ICON}
+      </div>
+    </div>
     <div class="modal-scroll">
       <div class="sub">${phaseText} · 禁用元素：${formatBannedElements(game.bannedElements)} · 每次选签 1 次免费刷新，之后每次 +${game.catalog.progression.rerollStep} 奇术点（当前刷新：${refreshPrice}）</div>
       <div class="choice-grid">${choices.map((c, i) => signCardHtml(c.sign, game.catalog, {

@@ -1,50 +1,82 @@
-/* ── R5 左侧灵签经验木牌竖条 ── */
+/* ── 灵签经验进度条：只保留进度条，随经验由石灰转鎏金并增强光环 ── */
 .sign-xp-bar {
-  position: absolute; left: 8px; top: 50%; transform: translateY(-50%); z-index: 7;
-  width: 54px; height: 268px; padding: 7px 5px;
-  display: flex; flex-direction: column; align-items: center; gap: 5px;
-  border: 3px solid var(--wood-deep); border-radius: 16px;
-  background: linear-gradient(180deg, rgba(255,250,240,.94), rgba(255,232,191,.94));
-  box-shadow: 0 4px 0 var(--wood-2), 0 8px 18px rgba(40,30,12,.25);
-  color: var(--wood-dark); cursor: pointer; font-family: inherit;
+  --xp-top: rgb(204, 196, 184);
+  --xp-bottom: rgb(134, 127, 117);
+  --xp-halo: rgba(186, 166, 136, .08);
+  --xp-halo-strong: rgba(186, 166, 136, .14);
+  --xp-glow: 6px;
+  position: absolute; left: 10px; top: 50%; transform: translateY(-50%); z-index: 7;
+  width: 38px; height: 280px; padding: 8px;
+  display: flex; align-items: stretch; justify-content: center;
+  border: 3px solid var(--wood-deep); border-radius: 18px;
+  background: linear-gradient(180deg, #fffaf0 0%, #ffeac4 62%, #f5d596 100%);
+  box-shadow: 0 4px 0 var(--wood-2), 0 8px 18px rgba(40, 30, 12, .28),
+              0 0 var(--xp-glow) var(--xp-halo-strong);
+  cursor: pointer; font-family: inherit;
+  transition: box-shadow .25s ease, border-color .25s ease;
+}
+.sign-xp-bar::before {
+  content: ''; position: absolute; inset: 3px; border-radius: 13px; pointer-events: none;
+  border: 1px solid rgba(255, 255, 255, .72);
+  box-shadow: inset 0 0 0 1px rgba(180, 126, 62, .22);
 }
 .sign-xp-bar:disabled { cursor: default; opacity: 1; }
+/* 柔光光环：经验越高范围越大、色彩越黄 */
+.xp-aura {
+  position: absolute; left: 50%; top: 50%; width: 104px; height: 252px;
+  transform: translate(-50%, -50%); border-radius: 50%; pointer-events: none;
+  background: radial-gradient(ellipse at center, var(--xp-halo-strong) 0%, var(--xp-halo) 42%, transparent 74%);
+  filter: blur(12px);
+  transition: background .25s ease;
+}
+.sign-xp-bar[data-tier="2"] .xp-aura,
+.sign-xp-bar[data-tier="3"] .xp-aura { animation: xpAuraBreath 2.4s ease-in-out infinite; }
+@keyframes xpAuraBreath {
+  0%, 100% { opacity: .75; transform: translate(-50%, -50%) scale(.97); }
+  50% { opacity: 1; transform: translate(-50%, -50%) scale(1.06); }
+}
 .sign-xp-bar.ready {
-  border-color: var(--orange-deep);
-  animation: signXpGlow 1.5s ease-in-out infinite;
+  border-color: #d98616;
+  animation: signXpGlow 1.4s ease-in-out infinite;
 }
 @keyframes signXpGlow {
-  0%, 100% { box-shadow: 0 4px 0 var(--wood-2), 0 0 8px rgba(232,132,24,.45); }
-  50% { box-shadow: 0 4px 0 var(--wood-2), 0 0 22px rgba(255,190,60,.95); }
+  0%, 100% { box-shadow: 0 4px 0 var(--wood-2), 0 0 14px rgba(255, 196, 58, .7), 0 0 28px rgba(255, 178, 38, .5); }
+  50% { box-shadow: 0 4px 0 var(--wood-2), 0 0 24px rgba(255, 224, 108, 1), 0 0 42px rgba(255, 186, 48, .85); }
 }
-.xp-picks {
-  position: absolute; top: -9px; right: -9px; min-width: 22px; height: 22px; padding: 0 4px;
-  display: flex; align-items: center; justify-content: center;
-  border: 2px solid #fff; border-radius: 11px; background: var(--orange-deep);
-  color: #fff; font-size: 11px; font-weight: 900; box-shadow: 0 2px 5px rgba(40,30,12,.28);
-}
-.xp-emblem {
-  width: 30px; height: 30px; flex-shrink: 0; display: flex; align-items: center; justify-content: center;
-  border: 2px solid var(--wood-2); border-radius: 10px;
-  background: linear-gradient(180deg, #fffdf6, #ffdfa6);
-  color: var(--orange-deep); font-size: 17px; font-weight: 900;
-}
+/* 凹槽轨道：核桃木内槽 + 25/50/75% 刻度 */
 .xp-track {
-  position: relative; flex: 1; width: 22px; overflow: hidden;
-  border: 2px solid var(--wood-2); border-radius: 11px; background: #e8d6b8;
+  position: relative; z-index: 1; flex: 1; width: 100%; overflow: hidden;
+  border: 2px solid #a56e33; border-radius: 12px;
+  background: linear-gradient(90deg, #c9b18e, #e6d5b8 35%, #cdb692);
+  box-shadow: inset 0 2px 5px rgba(74, 48, 20, .45), 0 0 var(--xp-glow) var(--xp-halo-strong);
 }
 .xp-fill {
   position: absolute; left: 0; right: 0; bottom: 0; height: 0%;
-  background: linear-gradient(180deg, #aba59b, #827c72); transition: height .2s ease;
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, .32) 0 12%, transparent 12% 100%),
+    repeating-linear-gradient(115deg, rgba(255, 255, 255, .12) 0 5px, transparent 5px 12px),
+    linear-gradient(180deg, var(--xp-top), var(--xp-bottom));
+  box-shadow: 0 0 8px var(--xp-halo-strong), inset 0 1px 0 rgba(255, 255, 255, .55);
+  transition: height .22s ease-out, background .25s ease;
 }
-.sign-xp-bar.ready .xp-track { border-color: var(--orange-deep); }
-.sign-xp-bar.ready .xp-fill { background: linear-gradient(180deg, #ffd968, #f59a1d); }
-.xp-text { font-size: 9px; font-weight: 900; white-space: nowrap; }
-.xp-cta {
-  padding: 2px 4px; border-radius: 8px; background: #efe0c2;
-  font-size: 10px; font-weight: 900; white-space: nowrap;
+.xp-fill::after {
+  content: ''; position: absolute; inset: 0; pointer-events: none;
+  background: linear-gradient(180deg, transparent 0%, rgba(255, 255, 255, .4) 50%, transparent 100%);
+  animation: xpFillFlow 2.2s linear infinite;
 }
-.sign-xp-bar.ready .xp-cta { background: var(--orange-deep); color: #fff; }
+@keyframes xpFillFlow {
+  0% { transform: translateY(100%); }
+  100% { transform: translateY(-100%); }
+}
+.xp-fill-cap {
+  position: absolute; left: 1px; right: 1px; top: -2px; height: 5px; border-radius: 3px;
+  background: #fff8d6; box-shadow: 0 0 6px var(--xp-halo-strong), 0 0 10px var(--xp-halo);
+}
+.xp-ticks { position: absolute; inset: 0; pointer-events: none; }
+.xp-ticks i { position: absolute; left: 0; right: 0; height: 1px; background: rgba(107, 66, 32, .28); }
+.xp-ticks i:nth-child(1) { top: 25%; }
+.xp-ticks i:nth-child(2) { top: 50%; }
+.xp-ticks i:nth-child(3) { top: 75%; }
 
 /* ── R6 灵签木牌卡片：白/蓝/橙品级配色 + 复用透明图标 ── */
 .sign-card {
@@ -114,11 +146,20 @@
 .sign-card[data-type="gui"] .c-name { color: #a93428; }
 
 .choice-card.sign-card {
+  display: flex; flex-direction: column; height: 100%; min-height: 0;
   padding: 15px 10px 10px; border: 3px solid var(--q-border); border-radius: 16px;
   background: var(--q-bg); cursor: pointer;
   box-shadow: 0 4px 0 var(--wood-2), var(--q-glow);
   transition: transform .12s, box-shadow .12s, border-color .12s;
 }
+.choice-card.sign-card > * { flex-shrink: 0; }
+/* 描述、作用、消耗与附带诡签共用同一滚动容器，长文本不溢出卡片边界 */
+.choice-card.sign-card > .c-detail {
+  flex: 1 1 0%; min-height: 0; overflow-y: auto; overscroll-behavior: contain;
+  scrollbar-width: thin; scrollbar-color: #d9b482 #fff5df;
+}
+.choice-card.sign-card > .c-detail::-webkit-scrollbar { width: 6px; }
+.choice-card.sign-card > .c-detail::-webkit-scrollbar-thumb { background: #d9b482; border-radius: 6px; }
 .sign-card[data-quality="白"].choice-card { border-width: 2px; }
 .choice-card.sign-card:hover {
   border-color: var(--q-border); transform: translateY(-4px);

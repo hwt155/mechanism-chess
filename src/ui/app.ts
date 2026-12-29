@@ -17,6 +17,7 @@ export class AppUI implements ModalHost, DebugHost {
   private statsRef: AggregateStats | null = null;
   private readonly modals: ModalController;
   private readonly debugPanel: DebugPanelController;
+  private readonly tooltip = new TooltipController();
 
   constructor(
     private readonly game: GameCore,
@@ -53,8 +54,11 @@ export class AppUI implements ModalHost, DebugHost {
     this.game.onEvent((e) => this.onGameEvent(e));
     this.setScreen('title');
     this.refresh();
-    // 倒计时高频刷新（仅在准备阶段且启用自动开波时更新 DOM）
-    window.setInterval(() => this.updateCountdown(), 100);
+    // 倒计时与灵签经验条高频刷新（击杀加经验发生在逻辑帧内，不依赖事件才更新）
+    window.setInterval(() => {
+      this.updateCountdown();
+      this.updateSignXpBar();
+    }, 100);
   }
 
   /** 关联当前编译后的灵签聚合统计（预留 UI 展示）。 */
@@ -62,6 +66,7 @@ export class AppUI implements ModalHost, DebugHost {
 
   /** 切换主标题/选关/对局三段式页面。 */
   setScreen(screen: ScreenKind): void {
+    this.tooltip.hide();
     this._screen = screen;
     this.audio.setScene(screen === 'game' ? 'battle' : screen);
     $('title-screen').classList.toggle('hidden', screen !== 'title');
@@ -140,7 +145,7 @@ export class AppUI implements ModalHost, DebugHost {
       return;
     }
     bar.innerHTML = SKILLS.map((s) => `
-      <button class="skill-btn ${s.id}" data-skill="${s.id}" style="--skill-color:${s.color}" title="${s.name}元素战技（快捷键 ${s.key}）">
+      <button class="skill-btn ${s.id}" data-skill="${s.id}" style="--skill-color:${s.color}" data-tip="${s.name}元素战技（快捷键 ${s.key}）">
         <span class="skill-key">${s.key}</span>
         <img class="skill-icon" src="${elementIcon(s.id)}" alt="" />
         <span class="skill-label">${s.name}</span>
@@ -406,10 +411,10 @@ export class AppUI implements ModalHost, DebugHost {
     pop.className = rotatable ? 'popover pop-remove pop-rotate' : 'popover pop-remove';
     pop.innerHTML = `<span class="pop-title"><img src="${towerIcon(t.defId)}" alt="" />${def?.name ?? '机关'}</span>
       ${rotatable ? `<span class="pop-rot-actions">
-        <button class="btn mini" data-act="rot-ccw" title="逆时针旋转 90°">⟲ 左转 90°</button>
-        <button class="btn mini" data-act="rot-cw" title="顺时针旋转 90°">⟳ 右转 90°</button>
+        <button class="btn mini" data-act="rot-ccw" data-tip="逆时针旋转 90°">⟲ 左转 90°</button>
+        <button class="btn mini" data-act="rot-cw" data-tip="顺时针旋转 90°">⟳ 右转 90°</button>
       </span>` : ''}
-      <button class="btn mini danger" data-act="remove" title="铲除机关并返还奇术点">🗑 铲除 +${refund}</button>`;
+      <button class="btn mini danger" data-act="remove" data-tip="铲除机关并返还奇术点">🗑 铲除 +${refund}</button>`;
     this.placePopover(pop, anchor);
     pop.onclick = (ev) => {
       // 阻止冒泡到画布：旋转后重绘气泡会使 ev.target 脱离 DOM，导致画布误判为空地点击
@@ -504,21 +509,28 @@ export class AppUI implements ModalHost, DebugHost {
     void this.statsRef;
   }
 
-  /** 刷新左侧灵签经验木牌竖条：自下而上填充、金色呼吸与可领次数角标。 */
+  /** 刷新左侧灵签经验进度条：随经验变黄并增强光环，悬浮提示显示进度值与说明。 */
   private updateSignXpBar(): void {
     const g = this.game;
     const bar = $('sign-xp-bar') as HTMLButtonElement;
     bar.classList.toggle('hidden',
       this.screen !== 'game' || g.phase === 'menu' || g.phase === 'result');
-    const pct = Math.min(100, Math.round((g.signXp / Math.max(1, g.signXpThreshold)) * 100));
-    $('sign-xp-fill').style.height = `${pct}%`;
-    $('sign-xp-text').textContent = `${g.signXp}/${g.signXpThreshold}`;
+
+    const ratio = Math.min(1, g.signXp / Math.max(1, g.signXpThreshold));
+    const look = signXpAppearance(ratio);
+    bar.style.setProperty('--xp-top', look.fillTop);
+    bar.style.setProperty('--xp-bottom', look.fillBottom);
+    bar.style.setProperty('--xp-halo', look.halo);
+    bar.style.setProperty('--xp-halo-strong', look.haloStrong);
+    bar.style.setProperty('--xp-glow', `${look.glowSize}px`);
+    bar.dataset.tier = String(look.tier);
+    $('sign-xp-fill').style.height = `${(ratio * 100).toFixed(1)}%`;
+
     const ready = g.pendingSignPicks > 0;
     bar.classList.toggle('ready', ready);
     bar.disabled = !ready;
-    $('sign-xp-cta').textContent = ready ? '可抽签' : `${pct}%`;
-    const picks = $('sign-xp-picks');
-    picks.textContent = ready ? String(g.pendingSignPicks) : '';
-    picks.classList.toggle('hidden', !ready);
+    bar.dataset.tip = ready
+      ? `灵签经验 ${g.signXp}/${g.signXpThreshold}\n已攒 ${g.pendingSignPicks} 次选签机会，点击或按 Q 领取`
+      : `灵签经验 ${g.signXp}/${g.signXpThreshold}\n击杀敌人累积灵签经验，再获 ${Math.max(0, g.signXpThreshold - g.signXp)} 点可抽签（快捷键 Q）`;
   }
 }
