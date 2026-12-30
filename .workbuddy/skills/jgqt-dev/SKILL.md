@@ -39,6 +39,7 @@ description: 机关棋谭·灵妙之局复刻项目的开发技能。在本项�
 10. **确认类弹窗规范**：所有「确认/取消」型弹窗统一复用 `.modal-box.confirm-box`（`styles/modals.css`）与 `.modal-foot > .modal-actions`：取消按钮在左、确认按钮在右（主色 `.btn.primary`），两按钮等宽各占底栏一半（双列 `1fr 1fr`），弹窗背景使用项目主题色渐变（暖木/橙系 `#fff5dc → #ffe2ad`），标题水平居中、右上角仅保留 `✕` 关闭按钮，**不显示标题下与按钮上的分隔横线**；遮罩点击与关闭按钮语义为「取消」，确认动作须真正执行对应操作。新增确认弹窗时在 `ModalController` 中注册 `ModalKind` 并复用该样式，不得另起一套按钮排布或灰白背景。暂停弹窗无「继续」按钮，「↻ 重新开始」独占首行。
 11. **提交与编码规范**：遵循 `docs/10-项目提交与编码规范.md` 与 `jgqt-commit-gate`。提交信息必须为 `<type>: <中文描述>`（如 `feat: 设置新增元素玩法总开关`），先按单个功能点拆分并输出待提交区提交信息，待用户明确确认后才跑全量验证并逐笔提交，不得自行提交；编码以阿里巴巴 Java 开发手册 / P3C（`https://github.com/alibaba/p3c/blob/master/README.md`）为基准，按文档中的 TypeScript 落地细则执行。
 12. **文档分工与版本规划**：`docs/09-新版本优化与新增功能规格.md` **只用于新版本待办规划**，仅记录尚未实现的需求条目、目标、规则草案与验收标准，**禁止堆积已定稿或已实现的历史实现规格**。任何需求实现完成后，必须把已实现内容落入正式文档——数值/公式写入 `docs/02-数值与数据表.md`，机制、操作、代码落点与验证记录写入 `docs/08-玩法操作与测试说明.md`（第 2.5 节为 v2.0 正式归档），状态与知识库索引更新到 `README.md`——并从 `docs/09` 清除对应条目。`data/catalog/*.json` 仍是数据唯一事实来源，文档冲突时以 JSON 为准。
+13. **静态资源与部署约定**：`vite.config.ts` 保持 `base: './'` 以兼容子路径部署（如 GitHub Pages 项目站点）。`public/` 下资源**禁止硬编码 `/assets/...` 绝对路径**，统一经 `src/shared/assetUrl.ts` 的 `assetUrl()` 拼接 `import.meta.env.BASE_URL`（涵盖音频清单、UI 图标、Pixi 纹理加载）；`index.html` 内联背景图使用相对路径 `assets/official/title-backdrop.jpg`。GitHub Pages 部署由 `.github/workflows/deploy.yml` 自动构建并发布 `dist`。Gitee Pages 已于 2024 年下线，不得再作为托管方案写入文档或方案。
 
 ## 扩展操作流程
 

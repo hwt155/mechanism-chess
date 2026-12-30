@@ -3,6 +3,7 @@ import type { Catalog } from '../data/schema';
 import type { AggregateStats, GameSnapshot, RuntimeEnemy, RuntimeTower } from '../core/types';
 import { computeTowerRange } from '../core/systems/combat';
 import { SKILL_RADIUS } from '../core/game';
+import { assetUrl } from '../shared/assetUrl';
 import { BoardPainter, type RenderContext, type TextOptions } from './boardPainter';
 import { drawEnemy, enemyVisualRadius } from './enemyPainter';
 import { drawEnemyBody } from './enemyShapes';
@@ -101,10 +102,10 @@ export class PixiRenderer implements RenderContext {
     });
     await Promise.all([
       ...Object.entries(TOWER_ICON).map(async ([id, no]) => {
-        try { this.towerTextures.set(id, await Assets.load(`/assets/official/sprites/tower-${no}.png`)); } catch { /* 回退矢量光圈 */ }
+        try { this.towerTextures.set(id, await Assets.load(assetUrl(`/assets/official/sprites/tower-${no}.png`))); } catch { /* 回退矢量光圈 */ }
       }),
       ...Object.values(ELEMENT_ICON_ID).map(async (id) => {
-        try { this.elementTextures.set(id, await Assets.load(`/assets/official/sprites/element-${id}.png`)); } catch { /* 回退文字 */ }
+        try { this.elementTextures.set(id, await Assets.load(assetUrl(`/assets/official/sprites/element-${id}.png`))); } catch { /* 回退文字 */ }
       }),
     ]);
     this.host.appendChild(this.app.canvas);
